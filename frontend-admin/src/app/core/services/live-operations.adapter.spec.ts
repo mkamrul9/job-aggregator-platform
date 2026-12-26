@@ -161,6 +161,32 @@ describe('LiveOperationsAdapter Contract & Serialization Integrity', () => {
     recReq.flush(mockReconcile);
   });
 
+  it('reads the server\'s own source field names', () => {
+    adapter.getSources().subscribe(([source]) => {
+      expect(source.url).toBe('https://remotive.com/api');
+      expect(source.totalCollected).toBe(24);
+      expect(source.lastCrawledAt).toBe('2026-12-26T00:42:46Z');
+      expect(source.fetchBudget).toEqual({ maxRps: 1, dailyLimit: 500 });
+    });
+
+    httpMock.expectOne('/api/v1/admin/sources').flush([{
+      id: 'remotive', name: 'Remotive', baseUrl: 'https://remotive.com/api', status: 'HEALTHY', enabled: true,
+      type: 'json_api', jobsCollected: 24, lastRunAt: '2026-12-26T00:42:46Z', rateLimitRps: 1, dailyLimit: 500
+    }]);
+  });
+
+  it('keeps a paused source controllable so staff can turn it back on', () => {
+    adapter.getSources().subscribe(([paused, off]) => {
+      expect(paused.enabled).toBeTrue();
+      expect(off.enabled).toBeFalse();
+    });
+
+    httpMock.expectOne('/api/v1/admin/sources').flush([
+      { id: 'remotive', name: 'Remotive', status: 'PAUSED', enabled: false },
+      { id: 'linkedin-bd', name: 'LinkedIn', status: 'DISABLED', enabled: false }
+    ]);
+  });
+
   it('probes all 7 services and truthful health measurements', () => {
     adapter.getHealth().subscribe(healthList => {
       expect(healthList.length).toBe(7);
@@ -181,11 +207,11 @@ describe('LiveOperationsAdapter Contract & Serialization Integrity', () => {
       expect(admin?.status).toBe('HEALTHY');
     });
 
-    httpMock.expectOne('/api/v1/admin/sources').flush([]);
-    httpMock.expectOne('/api/v1/resume/health').flush({ status: 'HEALTHY' });
-    httpMock.expectOne('/api/v1/users/health').flush({ status: 'HEALTHY' });
-    httpMock.expectOne('/api/v1/jobs/health').flush({ status: 'HEALTHY' });
-    httpMock.expectOne('/api/v1/notifications/health').flush({ status: 'HEALTHY' });
+    httpMock.expectOne('/api/v1/admin/sources').flush('[]');
+    httpMock.expectOne('/api/v1/resume/health').flush('{"status":"HEALTHY"}');
+    httpMock.expectOne('/api/v1/users/health').flush('{"status":"HEALTHY"}');
+    httpMock.expectOne('/api/v1/jobs/health').flush('{"status":"HEALTHY"}');
+    httpMock.expectOne('/api/v1/notifications/health').flush('{"status":"HEALTHY"}');
     httpMock.expectOne('/').flush('<html>Next.js</html>');
   });
 });

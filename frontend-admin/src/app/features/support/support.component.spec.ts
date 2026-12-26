@@ -6,6 +6,7 @@ import { SupportComponent } from './support.component';
 import { OperationsService } from '../../core/services/operations.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SupportReport } from '../../core/models/operations.models';
+import { SharedModule } from '../../shared/shared.module';
 
 describe('SupportComponent', () => {
   let component: SupportComponent;
@@ -16,7 +17,7 @@ describe('SupportComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      imports: [FormsModule, HttpClientTestingModule],
+      imports: [SharedModule, FormsModule, HttpClientTestingModule],
       declarations: [SupportComponent],
       providers: [OperationsService, AuthService]
     }).compileComponents();
@@ -36,9 +37,9 @@ describe('SupportComponent', () => {
   it('should display candidate support reports', () => {
     const el = fixture.nativeElement as HTMLElement;
     const text = el.textContent || '';
-    expect(text).toContain('Candidate Support & Listing Triage Queue');
+    expect(text).toContain('User reports');
     expect(text).toContain('RPT-20261028-1001');
-    expect(text).toContain('BROKEN_LINK');
+    expect(text).toContain('Broken link');
   });
 
   it('should open triage modal and save report status resolution', fakeAsync(() => {

@@ -89,6 +89,7 @@ services:
       - INGESTION_SERVICE_URL=http://ingestion-service:5000
       - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-staging_internal_key_p14}
       - JWT_SECRET=${JWT_SECRET:-staging_jwt_secret_p14_do_not_use_in_prod}
+      - ADMIN_TOKEN_SECRET=${ADMIN_TOKEN_SECRET:-staging_admin_token_secret_p14_long_and_secure}
     volumes:
       - ./shared-protos:/shared-protos:ro
       - user_storage:/app/data/storage

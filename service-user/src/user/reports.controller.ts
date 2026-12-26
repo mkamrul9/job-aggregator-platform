@@ -19,6 +19,7 @@ import {
   type AuthenticatedRequest,
 } from '../auth/firebase-auth.guard';
 import { RolesGuard, Roles } from '../auth/roles.guard';
+import { StaffAuthGuard } from '../auth/staff-auth.guard';
 
 function parseSafeLimit(
   limit?: string,
@@ -99,7 +100,7 @@ export class ReportsController {
    * Server-enforced role boundary: ADMIN, OPERATOR, READ_ONLY.
    */
   @Get('admin/reports')
-  @UseGuards(FirebaseAuthGuard, RolesGuard)
+  @UseGuards(StaffAuthGuard, RolesGuard)
   @Roles('ADMIN', 'OPERATOR', 'READ_ONLY')
   async listSupportQueue(
     @Query('status') status?: string,
@@ -120,7 +121,7 @@ export class ReportsController {
    * Server-enforced role boundary: ADMIN and OPERATOR.
    */
   @Patch('admin/reports/:id')
-  @UseGuards(FirebaseAuthGuard, RolesGuard)
+  @UseGuards(StaffAuthGuard, RolesGuard)
   @Roles('ADMIN', 'OPERATOR')
   async triageReport(
     @Req() request: AuthenticatedRequest,

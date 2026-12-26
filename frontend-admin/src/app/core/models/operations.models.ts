@@ -28,15 +28,15 @@ export interface SourceConnector {
   name: string;
   url: string;
   targetRegion: string;
-  status: 'HEALTHY' | 'DEGRADED' | 'PAUSED';
-  permissionStatus: 'LICENSED' | 'PUBLIC_API' | 'PENDING' | 'PROHIBITED';
+  status: 'HEALTHY' | 'DEGRADED' | 'PAUSED' | 'DISABLED';
+  permissionStatus?: 'LICENSED' | 'PUBLIC_API' | 'PENDING' | 'PROHIBITED';
   permissionRef: string;
   lastCrawledAt: string;
   totalCollected: number;
   errorCount: number;
   enabled: boolean;
   disabledReason?: string;
-  type: 'json_api' | 'feed' | 'html';
+  type: 'json_api' | 'feed' | 'html' | 'fixture';
   fetchBudget: {
     maxRps: number;
     dailyLimit: number;
@@ -136,6 +136,7 @@ export interface AuditLogEntry {
 }
 
 export interface PipelineTelemetry {
+  activeJobs: number;
   activeConnectors: number;
   totalConnectors: number;
   throughputHourly: number;

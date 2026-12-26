@@ -19,6 +19,14 @@ export class HeaderComponent {
   user$: Observable<OperatorUser | null>;
   mode$: Observable<AppMode>;
 
+  readonly roles: OperatorRole[] = ['ADMIN', 'OPERATOR', 'READ_ONLY'];
+  readonly connectionText: Record<ConnectionState, string> = {
+    connected: 'Connected',
+    paused: 'Paused',
+    reconnecting: 'Some parts are down',
+    disconnected: 'Not connected',
+  };
+
   isPaused = false;
   showRoleDropdown = false;
 
@@ -55,7 +63,9 @@ export class HeaderComponent {
 
   onLogout(): void {
     this.showRoleDropdown = false;
+    const wasDemo = this.authService.isDemoMode();
     this.authService.logout();
+    if (wasDemo) this.authService.setMode('live');
     this.router.navigate(['/login']);
   }
 

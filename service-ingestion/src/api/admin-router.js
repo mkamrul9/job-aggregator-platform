@@ -151,6 +151,10 @@ async function releaseOperationLock(lockName, operationId, { stateDir = null, jo
 let activeReindexOperationId = null;
 let activeReconcileOperationId = null;
 
+// The catalog stores first_seen_at/last_seen_at; the older names only exist on early records
+const firstSeen = (job) => job.first_seen_at || job.created_at || null;
+const lastSeen = (job) => job.last_seen_at || job.updated_at || null;
+
 function createAdminRouter({
   jobsCollection = null,
   deadLettersCollection = null,
@@ -413,7 +417,7 @@ function createAdminRouter({
       // Calculate recent hourly throughput from actual MongoDB documents
       const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
       const hourlyThroughput = jobsCollection
-        ? await jobsCollection.countDocuments({ created_at: { $gte: oneHourAgo } })
+        ? await jobsCollection.countDocuments({ first_seen_at: { $gte: oneHourAgo } })
         : 0;
 
       let esCount = 0;
@@ -734,7 +738,7 @@ function createAdminRouter({
       const total_count = await jobsCollection.countDocuments(filter);
       const docs = await jobsCollection
         .find(filter)
-        .sort({ created_at: -1, _id: -1 })
+        .sort({ first_seen_at: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
         .toArray();
@@ -748,14 +752,14 @@ function createAdminRouter({
         canonical_url: j.canonical_url,
         status: j.status || 'ACTIVE',
         revision: j.revision || 1,
-        created_at: j.created_at || new Date().toISOString(),
-        updated_at: j.updated_at || new Date().toISOString(),
+        created_at: firstSeen(j),
+        updated_at: lastSeen(j),
         outbound_clicks: j.outbound_clicks || 0,
         provenance: j.provenance || {
           duplicate_count: 1,
           duplicate_hashes: [j.source_url_hash].filter(Boolean),
-          first_seen_at: j.created_at || new Date().toISOString(),
-          last_verified_at: j.updated_at || new Date().toISOString(),
+          first_seen_at: firstSeen(j),
+          last_verified_at: lastSeen(j),
           raw_payload_preview: JSON.stringify(j, null, 2)
         },
         raw_description: j.description
@@ -892,8 +896,8 @@ function createAdminRouter({
         revision: job.revision || 1,
         duplicate_count: job.provenance?.duplicate_count || 1,
         duplicate_hashes: job.provenance?.duplicate_hashes || [],
-        first_seen_at: job.created_at,
-        last_verified_at: job.updated_at,
+        first_seen_at: firstSeen(job),
+        last_verified_at: lastSeen(job),
         outbound_clicks: job.outbound_clicks || 0,
         raw_metadata: job.raw_metadata || {}
       });

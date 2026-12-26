@@ -5,6 +5,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { CatalogComponent } from './catalog.component';
 import { OperationsService } from '../../core/services/operations.service';
 import { AuthService } from '../../core/services/auth.service';
+import { SharedModule } from '../../shared/shared.module';
 
 describe('CatalogComponent', () => {
   let component: CatalogComponent;
@@ -15,7 +16,7 @@ describe('CatalogComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      imports: [FormsModule, HttpClientTestingModule],
+      imports: [SharedModule, FormsModule, HttpClientTestingModule],
       declarations: [CatalogComponent],
       providers: [OperationsService, AuthService]
     }).compileComponents();

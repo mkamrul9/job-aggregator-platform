@@ -62,6 +62,7 @@ export class AuthService {
         if (currentMode === 'live') {
           // Live mode requires valid session with token
           if (parsed && parsed.token) {
+            this.validateTokenClaims(parsed.token); // throws once the key has expired
             return parsed;
           }
           return null;

@@ -14,72 +14,72 @@ import {
 export const INITIAL_HEALTH: SystemHealth[] = [
   {
     service: 'service-scraper',
-    displayName: 'Go Collector Daemon',
+    displayName: 'Job collector',
     status: 'HEALTHY',
     latencyMs: 14,
     version: '1.2.0-p12',
     endpoint: 'internal://scraper-worker:50051',
-    details: 'Autonomous rate-limited collector; 2 active ATS connectors',
+    details: 'Collecting from 2 job sources',
     checkedAt: new Date().toISOString()
   },
   {
     service: 'service-ingestion',
-    displayName: 'Node Ingestion Worker',
+    displayName: 'Job processing',
     status: 'HEALTHY',
     latencyMs: 18,
     version: '1.4.0-p12',
     endpoint: 'http://ingestion-service:5000',
-    details: 'Kafka consumer active; schema validator running',
+    details: 'Checking and saving new jobs',
     checkedAt: new Date().toISOString()
   },
   {
     service: 'mongodb-catalog',
-    displayName: 'MongoDB Canonical Catalog',
+    displayName: 'Saved jobs',
     status: 'HEALTHY',
     latencyMs: 6,
     version: '6.0.12',
     endpoint: 'mongodb://mongodb:27017/job_platform',
-    details: 'Primary replica node online; 3,420 canonical listings',
+    details: '3,420 jobs saved',
     checkedAt: new Date().toISOString()
   },
   {
     service: 'elasticsearch-search',
-    displayName: 'Elasticsearch 8 Index',
+    displayName: 'Job search',
     status: 'HEALTHY',
     latencyMs: 22,
     version: '8.10.2',
     endpoint: 'http://elasticsearch:9200/jobs_v1',
-    details: 'Index green; alias "jobs" active; 3,420 docs aligned',
+    details: '3,420 jobs can be searched',
     checkedAt: new Date().toISOString()
   },
   {
     service: 'service-notification',
-    displayName: 'Notification & Outbox Dispatcher',
+    displayName: 'Email alerts',
     status: 'HEALTHY',
     latencyMs: 12,
     version: '1.1.0-p11',
     endpoint: 'http://notification-service:4000',
-    details: 'Fenced lease worker polling; CAPTURE mailbox active',
+    details: 'Sending job alerts',
     checkedAt: new Date().toISOString()
   },
   {
     service: 'service-user',
-    displayName: 'NestJS Identity & Workspace API',
+    displayName: 'Accounts',
     status: 'HEALTHY',
     latencyMs: 16,
     version: '1.3.0-p10',
     endpoint: 'http://user-service:3000',
-    details: 'PostgreSQL connection pool healthy; Auth emulator synced',
+    details: 'Sign-in and profiles',
     checkedAt: new Date().toISOString()
   },
   {
     service: 'service-resume',
-    displayName: 'Python Resume Extraction Engine',
+    displayName: 'Resume tools',
     status: 'HEALTHY',
     latencyMs: 45,
     version: '1.0.0-p08',
     endpoint: 'http://resume-api:8000',
-    details: 'PyTorch SpaCy extractor loaded; gRPC server ready',
+    details: 'Reading and making resumes',
     checkedAt: new Date().toISOString()
   }
 ];
@@ -577,6 +577,7 @@ export const INITIAL_QUEUE_METRICS: QueueMetrics = {
 };
 
 export const INITIAL_TELEMETRY: PipelineTelemetry = {
+  activeJobs: 3420,
   activeConnectors: 3,
   totalConnectors: 7,
   throughputHourly: 148,

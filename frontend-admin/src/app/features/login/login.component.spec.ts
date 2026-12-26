@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RouterModule } from '@angular/router';
 import { LoginComponent } from './login.component';
 import { AuthService } from '../../core/services/auth.service';
+import { SharedModule } from '../../shared/shared.module';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
@@ -16,6 +17,7 @@ describe('LoginComponent', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [
+        SharedModule,
         FormsModule,
         RouterModule.forRoot([])
       ],
@@ -58,7 +60,7 @@ describe('LoginComponent', () => {
     component.setMode('live');
     component.liveToken = '';
     component.onLoginLive();
-    expect(component.errorMessage).toContain('Please provide an administrative bearer token');
+    expect(component.errorMessage).toContain('Enter your staff access key');
   });
 
   it('navigates to /overview on successful verified live login', async () => {
@@ -90,7 +92,7 @@ describe('LoginComponent', () => {
 
     expect(authService.verifyAndLoginLive).toHaveBeenCalledWith('tampered.token.sig');
     expect(router.navigate).not.toHaveBeenCalled();
-    expect(component.errorMessage).toContain('Cryptographic signature verification failed');
+    expect(component.errorMessage).toBe('That key did not work. Check it and try again.');
   });
 
   afterEach(() => {

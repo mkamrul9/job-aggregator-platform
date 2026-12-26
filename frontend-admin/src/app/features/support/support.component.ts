@@ -2,6 +2,8 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Observable, Subject, takeUntil } from 'rxjs';
 import { OperationsService } from '../../core/services/operations.service';
+import { orShowError } from '../../shared/load-error';
+import { toLabel } from '../../shared/text.pipes';
 import { AuthService } from '../../core/services/auth.service';
 import { SupportReport } from '../../core/models/operations.models';
 
@@ -19,6 +21,8 @@ export class SupportComponent implements OnInit, OnDestroy {
   triageTargetStatus: 'RECEIVED' | 'IN_REVIEW' | 'RESOLVED' | 'DISMISSED' = 'RESOLVED';
   triageNotes = '';
   statusMessage = '';
+  loadError = '';
+  readonly statuses: SupportReport['status'][] = ['RECEIVED', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'];
 
   private destroy$ = new Subject<void>();
   private notificationTimer: any = null;
@@ -41,7 +45,7 @@ export class SupportComponent implements OnInit, OnDestroy {
   }
 
   loadReports(): void {
-    this.reports$ = this.opsService.getSupportReports(this.selectedStatus);
+    this.reports$ = this.opsService.getSupportReports(this.selectedStatus).pipe(orShowError(this));
   }
 
   onStatusFilterChange(): void {
@@ -50,7 +54,7 @@ export class SupportComponent implements OnInit, OnDestroy {
 
   openTriageModal(report: SupportReport): void {
     if (!this.authService.canMutate()) {
-      alert('Read-only session: triaging support reports is disabled.');
+      alert('Your account can look but not make changes.');
       return;
     }
     this.selectedReportForTriage = report;
@@ -69,14 +73,14 @@ export class SupportComponent implements OnInit, OnDestroy {
 
     this.opsService.triageSupportReport(report.id, this.triageTargetStatus, this.triageNotes).pipe(takeUntil(this.destroy$)).subscribe({
       next: (updated) => {
-        this.statusMessage = `Report ${updated.referenceNum} updated to ${updated.status}.`;
+        this.statusMessage = `Report ${updated.referenceNum} is now "${toLabel(updated.status)}".`;
         this.closeTriageModal();
         this.loadReports();
         if (this.notificationTimer) clearTimeout(this.notificationTimer);
         this.notificationTimer = setTimeout(() => this.statusMessage = '', 4000);
       },
       error: (err) => {
-        alert(`Failed to triage report: ${err.message}`);
+        alert(`The report was not saved. ${err.message}`);
       }
     });
   }

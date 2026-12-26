@@ -1,7 +1,8 @@
 // frontend-admin/src/app/features/queues/queues.component.ts
 import { Component, OnInit, OnDestroy } from '@angular/core';
-import { Observable, Subject, takeUntil } from 'rxjs';
+import { EMPTY, Observable, Subject, catchError, takeUntil } from 'rxjs';
 import { OperationsService } from '../../core/services/operations.service';
+import { orShowError } from '../../shared/load-error';
 import { AuthService } from '../../core/services/auth.service';
 import {
   QueueMetrics,
@@ -29,6 +30,7 @@ export class QueuesComponent implements OnInit, OnDestroy {
   isReindexing = false;
   isReplaying = false;
   statusMessage = '';
+  loadError = '';
 
   private destroy$ = new Subject<void>();
   private notificationTimer: any = null;
@@ -39,8 +41,14 @@ export class QueuesComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.metrics$ = this.opsService.getQueueMetrics();
-    this.deadLetters$ = this.opsService.getDeadLetters();
+    this.loadQueues();
+  }
+
+  private loadQueues(): void {
+    this.metrics$ = this.opsService.getQueueMetrics().pipe(
+      catchError(() => EMPTY) // the list below reports the problem
+    );
+    this.deadLetters$ = this.opsService.getDeadLetters().pipe(orShowError(this));
   }
 
   ngOnDestroy(): void {
@@ -61,40 +69,42 @@ export class QueuesComponent implements OnInit, OnDestroy {
 
   onReplayDlq(item: DeadLetterItem): void {
     if (!this.authService.canMutate()) {
-      alert('Read-only session: DLQ replay is disabled.');
+      alert('Your account can look but not make changes.');
       return;
     }
     this.isReplaying = true;
     this.opsService.replayDeadLetter(item.id).pipe(takeUntil(this.destroy$)).subscribe({
-      next: (res) => {
+      next: () => {
         this.isReplaying = false;
-        this.statusMessage = res.message;
+        this.statusMessage = 'The job passed its checks and is now on the site.';
+        this.loadQueues();
         if (this.notificationTimer) clearTimeout(this.notificationTimer);
         this.notificationTimer = setTimeout(() => this.statusMessage = '', 5000);
       },
       error: (err) => {
         this.isReplaying = false;
-        alert(`Failed to replay dead letter: ${err.message}`);
+        alert(`The job was not added. ${err.message}`);
       }
     });
   }
 
   onDiscardDlq(item: DeadLetterItem): void {
     if (!this.authService.canMutate()) {
-      alert('Read-only session: DLQ discard is disabled.');
+      alert('Your account can look but not make changes.');
       return;
     }
-    if (!confirm(`Are you sure you want to permanently discard poison message ${item.id}?`)) {
+    if (!confirm('Remove this rejected job? You cannot undo this.')) {
       return;
     }
     this.opsService.discardDeadLetter(item.id).pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
-        this.statusMessage = `Poison message ${item.id} discarded.`;
+        this.statusMessage = 'Rejected job removed.';
+        this.loadQueues();
         if (this.notificationTimer) clearTimeout(this.notificationTimer);
         this.notificationTimer = setTimeout(() => this.statusMessage = '', 4000);
       },
       error: (err) => {
-        alert(`Failed to discard message: ${err.message}`);
+        alert(`The job was not removed. ${err.message}`);
       }
     });
   }
@@ -109,7 +119,7 @@ export class QueuesComponent implements OnInit, OnDestroy {
 
   triggerReconcile(): void {
     if (!this.authService.isAdmin()) {
-      alert('Admin privilege required to trigger catalog reconciliation.');
+      alert('Only an admin can do this.');
       return;
     }
     this.isReconciling = true;
@@ -119,23 +129,23 @@ export class QueuesComponent implements OnInit, OnDestroy {
       next: (report) => {
         this.isReconciling = false;
         this.reconcileReport = report;
-        this.statusMessage = `Reconciliation finished: scanned ${report.scannedCount}, repaired ${report.repairedCount} items.`;
+        this.statusMessage = 'Search check finished.';
         if (this.notificationTimer) clearTimeout(this.notificationTimer);
         this.notificationTimer = setTimeout(() => this.statusMessage = '', 6000);
       },
       error: (err) => {
         this.isReconciling = false;
-        alert(`Reconciliation failed: ${err.message}`);
+        alert(`The check did not finish. ${err.message}`);
       }
     });
   }
 
   triggerReindex(): void {
     if (!this.authService.isAdmin()) {
-      alert('Admin privilege required to trigger zero-downtime reindexing.');
+      alert('Only an admin can do this.');
       return;
     }
-    if (!confirm('Rebuilding the index creates a new versioned Elasticsearch index and executes an atomic alias swap upon verification. Proceed?')) {
+    if (!confirm('Rebuild search now? People can keep searching while it runs.')) {
       return;
     }
 
@@ -146,13 +156,13 @@ export class QueuesComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.isReindexing = false;
         this.reindexResult = res;
-        this.statusMessage = `Index rebuilt and alias swapped to ${res.targetIndex}: ${res.documentsIndexed} documents verified in ${res.durationMs}ms.`;
+        this.statusMessage = 'Search was rebuilt.';
         if (this.notificationTimer) clearTimeout(this.notificationTimer);
         this.notificationTimer = setTimeout(() => this.statusMessage = '', 7000);
       },
       error: (err) => {
         this.isReindexing = false;
-        alert(`Reindexing failed: ${err.message}`);
+        alert(`The rebuild did not finish. ${err.message}`);
       }
     });
   }

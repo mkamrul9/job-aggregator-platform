@@ -15,6 +15,7 @@ import { CatalogComponent } from './features/catalog/catalog.component';
 import { QueuesComponent } from './features/queues/queues.component';
 import { SupportComponent } from './features/support/support.component';
 import { AuditComponent } from './features/audit/audit.component';
+import { SharedModule } from './shared/shared.module';
 import { LoginComponent } from './features/login/login.component';
 
 @NgModule({
@@ -35,7 +36,8 @@ import { LoginComponent } from './features/login/login.component';
     FormsModule,
     ReactiveFormsModule,
     HttpClientModule,
-    AppRoutingModule
+    AppRoutingModule,
+    SharedModule
   ],
   providers: [],
   bootstrap: [AppComponent]

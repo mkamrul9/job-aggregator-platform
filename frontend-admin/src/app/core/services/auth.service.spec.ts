@@ -124,6 +124,18 @@ describe('AuthService', () => {
     });
   });
 
+  it('asks for a new key on reload once the saved key has expired', () => {
+    const reloadWith = (exp: number) => {
+      const token = `${btoa('{"alg":"HS256"}')}.${btoa(JSON.stringify({ role: 'ADMIN', exp }))}.sig`;
+      localStorage.setItem('seekers_admin_app_mode', 'live');
+      localStorage.setItem('seekers_admin_user', JSON.stringify({ id: 'a', name: 'A', email: 'a@example.test', role: 'ADMIN', token }));
+      return new AuthService().currentUser;
+    };
+    const now = Math.floor(Date.now() / 1000);
+    expect(reloadWith(now + 60)?.role).toBe('ADMIN');
+    expect(reloadWith(now - 60)).toBeNull();
+  });
+
   it('should isolate mode switching and not transfer demo credentials to live mode', () => {
     service.setMode('demo');
     service.switchRole('ADMIN');

@@ -2,6 +2,9 @@
 const { indexJobToEs } = require('./elasticsearch');
 const { hasContentChanged } = require('../catalog/db');
 
+// One lookup at a time takes minutes on a full catalog, longer than the gateway waits
+const PARALLEL_CHECKS = 25;
+
 /**
  * Reconciles the authoritative canonical MongoDB jobs catalog against the Elasticsearch projection.
  * Detects and repairs:
@@ -35,8 +38,7 @@ async function reconcileCatalog(jobsCollection, esClient, { dryRun = false, batc
       : null;
 
     if (mongoCursor) {
-      while (await mongoCursor.hasNext()) {
-        const job = await mongoCursor.next();
+      const checkJob = async (job) => {
         report.scanned_mongo += 1;
 
         try {
@@ -73,7 +75,8 @@ async function reconcileCatalog(jobsCollection, esClient, { dryRun = false, batc
               typeof esDoc.revision === 'number' &&
               typeof job.revision === 'number' &&
               esDoc.revision !== job.revision;
-            const contentMismatch = hasContentChanged(esDoc, job);
+            // Search documents don't carry expires_at, so it can't be compared here
+            const contentMismatch = hasContentChanged({ ...esDoc, expires_at: job.expires_at }, job);
 
             if (statusMismatch) {
               report.status_aligned += 1;
@@ -102,7 +105,17 @@ async function reconcileCatalog(jobsCollection, esClient, { dryRun = false, batc
         } catch (docErr) {
           report.errors.push({ id: job.id, error: docErr.message });
         }
+      };
+
+      let group = [];
+      while (await mongoCursor.hasNext()) {
+        group.push(await mongoCursor.next());
+        if (group.length === PARALLEL_CHECKS) {
+          await Promise.all(group.map(checkJob));
+          group = [];
+        }
       }
+      await Promise.all(group.map(checkJob));
     }
 
     // 2. Scan Elasticsearch across ALL pages (search_after) to find excess documents not in Mongo
@@ -131,7 +144,7 @@ async function reconcileCatalog(jobsCollection, esClient, { dryRun = false, batc
           break;
         }
 
-        for (const hit of hits) {
+        const checkHit = async (hit) => {
           const hitId = hit._source?.id || hit._id;
           const mongoExists = typeof jobsCollection.findOne === 'function'
             ? await jobsCollection.findOne({ id: hitId })
@@ -143,6 +156,9 @@ async function reconcileCatalog(jobsCollection, esClient, { dryRun = false, batc
               await esClient.delete({ index: targetIndex, id: hit._id });
             }
           }
+        };
+        for (let i = 0; i < hits.length; i += PARALLEL_CHECKS) {
+          await Promise.all(hits.slice(i, i + PARALLEL_CHECKS).map(checkHit));
         }
 
         if (hits.length < pageSize || !hits[hits.length - 1].sort) {

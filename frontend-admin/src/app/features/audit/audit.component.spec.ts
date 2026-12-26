@@ -5,6 +5,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { AuditComponent } from './audit.component';
 import { OperationsService } from '../../core/services/operations.service';
 import { AuditLogEntry } from '../../core/models/operations.models';
+import { SharedModule } from '../../shared/shared.module';
 
 describe('AuditComponent', () => {
   let component: AuditComponent;
@@ -13,7 +14,7 @@ describe('AuditComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      imports: [FormsModule, HttpClientTestingModule],
+      imports: [SharedModule, FormsModule, HttpClientTestingModule],
       declarations: [AuditComponent],
       providers: [OperationsService]
     }).compileComponents();
@@ -30,9 +31,9 @@ describe('AuditComponent', () => {
   it('should render audit table and action filters', () => {
     const el = fixture.nativeElement as HTMLElement;
     const text = el.textContent || '';
-    expect(text).toContain('Privileged Operations Audit Log');
+    expect(text).toContain('Activity log');
     expect(text).toContain('farhan.admin@seekers.internal');
-    expect(text).toContain('SOURCE_PAUSED');
+    expect(text).toContain('Source paused');
   });
 
   it('should filter logs by action and search query', () => {

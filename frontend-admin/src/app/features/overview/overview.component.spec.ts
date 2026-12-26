@@ -5,6 +5,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { OverviewComponent } from './overview.component';
 import { OperationsService } from '../../core/services/operations.service';
 import { AuthService } from '../../core/services/auth.service';
+import { SharedModule } from '../../shared/shared.module';
 
 describe('OverviewComponent', () => {
   let component: OverviewComponent;
@@ -15,6 +16,7 @@ describe('OverviewComponent', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [
+        SharedModule,
         RouterModule.forRoot([]),
         HttpClientTestingModule
       ],
@@ -35,14 +37,14 @@ describe('OverviewComponent', () => {
   it('should render telemetry KPI cards and 7-service fleet table', () => {
     const el = fixture.nativeElement as HTMLElement;
     const text = el.textContent || '';
-    expect(text).toContain('Active Connectors');
-    expect(text).toContain('Ingestion Throughput');
-    expect(text).toContain('Dead Letter Queue');
-    expect(text).toContain('Platform Services Fleet Topology');
-    expect(text).toContain('Go Collector Daemon');
-    expect(text).toContain('Node Ingestion Worker');
-    expect(text).toContain('MongoDB Canonical Catalog');
-    expect(text).toContain('Elasticsearch 8 Index');
+    expect(text).toContain('Job sources on');
+    expect(text).toContain('New in the last hour');
+    expect(text).toContain('Rejected jobs');
+    expect(text).toContain('Parts of the site');
+    expect(text).toContain('Job collector');
+    expect(text).toContain('Job processing');
+    expect(text).toContain('Saved jobs');
+    expect(text).toContain('Job search');
   });
 
   it('should trigger burst from overview quick actions', () => {

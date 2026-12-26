@@ -125,7 +125,7 @@ describe('OperationsService & DemoOperationsAdapter', () => {
   it('should inject burst jobs in demo mode', (done) => {
     service.triggerBurst();
     service.getJobs({ limit: 50 }).subscribe(({ jobs }) => {
-      const burstJobs = jobs.filter(j => j.title.startsWith('[BURST]'));
+      const burstJobs = jobs.filter(j => j.title.startsWith('Sample: '));
       expect(burstJobs.length).toBe(5);
       done();
     });

@@ -437,7 +437,7 @@ export class DemoOperationsAdapter implements OperationsAdapter {
     const currentJobs = this.jobs$.getValue();
     const newJobs: ModerationJob[] = sampleTitles.map((t, idx) => ({
       id: `e1a2b3c4-burst-${Date.now().toString().slice(-4)}-${idx + 1}`,
-      title: `[BURST] ${t.title}`,
+      title: `Sample: ${t.title}`,
       company: t.company,
       location: t.location,
       source: t.source,
@@ -462,15 +462,16 @@ export class DemoOperationsAdapter implements OperationsAdapter {
     const tel = this.telemetry$.getValue();
     this.telemetry$.next({
       ...tel,
+      activeJobs: tel.activeJobs + newJobs.length,
       throughputHourly: tel.throughputHourly + newJobs.length
     });
 
     this.logAuditEvent({
-      action: 'SIMULATOR_BURST_TRIGGERED',
+      action: 'SAMPLE_JOBS_ADDED',
       targetType: 'INGESTION_PIPELINE',
       targetId: 'job.collected.v1',
       result: 'SUCCESS',
-      details: `Injected 5 synthetic burst jobs into local pipeline simulator.`
+      details: 'Added 5 sample jobs'
     }).subscribe();
   }
 

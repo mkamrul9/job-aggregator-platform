@@ -979,6 +979,18 @@ describe('service-ingestion unit tests', () => {
       assert.strictEqual(report.dry_run, false);
     });
 
+    it('reconcileCatalog does not call a job stale because it has a closing date', async () => {
+      const job = { id: 'job-exp', title: 'Dev', description: 'Desc', status: 'ACTIVE', revision: 1 };
+      const saved = [{ ...job, expires_at: new Date('2027-01-31T00:00:00Z') }];
+      const report = await reconcileCatalog(
+        { find: () => ({ hasNext: async () => saved.length > 0, next: async () => saved.pop() }), findOne: async () => job },
+        { get: async () => ({ _source: job }), search: async () => ({ hits: { hits: [] } }) },
+        { dryRun: true }
+      );
+      assert.strictEqual(report.scanned_mongo, 1);
+      assert.strictEqual(report.stale_updated, 0);
+    });
+
     it('reconcileCatalog flags document as stale when only salary differs', async () => {
       const mongoJobs = [
         {

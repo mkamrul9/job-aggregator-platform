@@ -7,6 +7,7 @@ import { OperationsService } from '../../core/services/operations.service';
 import { AuthService } from '../../core/services/auth.service';
 import { of } from 'rxjs';
 import { SourceConnector } from '../../core/models/operations.models';
+import { SharedModule } from '../../shared/shared.module';
 
 describe('SourcesComponent', () => {
   let component: SourcesComponent;
@@ -17,7 +18,7 @@ describe('SourcesComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      imports: [FormsModule, HttpClientTestingModule],
+      imports: [SharedModule, FormsModule, HttpClientTestingModule],
       declarations: [SourcesComponent],
       providers: [OperationsService, AuthService]
     }).compileComponents();
@@ -41,8 +42,8 @@ describe('SourcesComponent', () => {
     expect(text).toContain('Lever Public Careers API');
     expect(text).toContain('BDJobs Tech Portal');
     expect(text).toContain('LinkedIn Bangladesh Mirror');
-    expect(text).toContain('PUBLIC_API');
-    expect(text).toContain('PROHIBITED');
+    expect(text).toContain('Allowed');
+    expect(text).toContain('Not allowed');
   });
 
   it('should toggle pause on a connector', () => {

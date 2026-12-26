@@ -1,9 +1,11 @@
 // frontend-admin/src/app/features/catalog/catalog.component.ts
 import { Component, OnInit, OnDestroy } from '@angular/core';
-import { Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, Subscription, takeUntil } from 'rxjs';
 import { OperationsService } from '../../core/services/operations.service';
+import { orShowError } from '../../shared/load-error';
+import { toLabel } from '../../shared/text.pipes';
 import { AuthService } from '../../core/services/auth.service';
-import { ModerationJob } from '../../core/models/operations.models';
+import { ModerationJob, SourceConnector } from '../../core/models/operations.models';
 
 @Component({
   selector: 'app-catalog',
@@ -26,7 +28,19 @@ export class CatalogComponent implements OnInit, OnDestroy {
   selectedJobForAction: { job: ModerationJob; action: 'EXPIRE' | 'FLAG' | 'UNFLAG' | 'HIDE' | 'RESTORE' } | null = null;
   moderationReason = '';
   statusMessage = '';
+  loadError = '';
 
+  sources$!: Observable<SourceConnector[]>;
+  readonly statuses: ModerationJob['status'][] = ['ACTIVE', 'EXPIRED', 'FLAGGED', 'HIDDEN'];
+  readonly actionText = {
+    EXPIRE: 'Mark as expired',
+    FLAG: 'Flag this job',
+    UNFLAG: 'Remove the flag',
+    HIDE: 'Hide this job',
+    RESTORE: 'Show this job again',
+  };
+
+  private jobsRequest?: Subscription;
   private destroy$ = new Subject<void>();
   private notificationTimer: any = null;
 
@@ -36,7 +50,12 @@ export class CatalogComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.sources$ = this.opsService.getSources().pipe(orShowError(this));
     this.loadJobs();
+  }
+
+  get pageCount(): number {
+    return Math.max(1, Math.ceil(this.totalJobs / this.pageSize));
   }
 
   ngOnDestroy(): void {
@@ -49,7 +68,9 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
   loadJobs(): void {
     this.isLoading = true;
-    this.opsService.getJobs({
+    // Drop the previous request so a slow old answer can't replace a newer one
+    this.jobsRequest?.unsubscribe();
+    this.jobsRequest = this.opsService.getJobs({
       query: this.searchQuery,
       source: this.selectedSource,
       status: this.selectedStatus,
@@ -61,9 +82,9 @@ export class CatalogComponent implements OnInit, OnDestroy {
         this.totalJobs = res.total;
         this.isLoading = false;
       },
-      error: (err) => {
+      error: () => {
         this.isLoading = false;
-        alert(`Failed to load jobs: ${err.message}`);
+        this.loadError = 'We could not load the jobs. Reload the page, or sign in again if your access key has expired.';
       }
     });
   }
@@ -102,7 +123,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
   promptAction(job: ModerationJob, action: 'EXPIRE' | 'FLAG' | 'UNFLAG' | 'HIDE' | 'RESTORE'): void {
     if (!this.authService.canMutate()) {
-      alert('Read-only mode: moderation actions are disabled.');
+      alert('Your account can look but not make changes.');
       return;
     }
     this.selectedJobForAction = { job, action };
@@ -121,14 +142,14 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
     this.opsService.moderateJob(job.id, action, reason).pipe(takeUntil(this.destroy$)).subscribe({
       next: (updated) => {
-        this.statusMessage = `Job "${updated.title}" marked as ${updated.status}.`;
+        this.statusMessage = `Saved. "${job.title}" is now "${toLabel(updated.status)}".`;
         this.closeActionModal();
         this.loadJobs();
         if (this.notificationTimer) clearTimeout(this.notificationTimer);
         this.notificationTimer = setTimeout(() => this.statusMessage = '', 4000);
       },
       error: (err) => {
-        alert(`Failed to moderate job: ${err.message}`);
+        alert(`That did not work. ${err.message}`);
       }
     });
   }

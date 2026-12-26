@@ -52,13 +52,13 @@ export class LiveOperationsAdapter implements OperationsAdapter {
    */
   getHealth(): Observable<SystemHealth[]> {
     const checks = [
-      this.probeService('service-scraper', 'Go Job Collection Engine', '/api/v1/admin/sources', '8080'),
-      this.probeService('service-resume', 'Python Resume Extraction Engine', '/api/v1/resume/health', '8000'),
-      this.probeService('service-user', 'NestJS User & Support API', '/api/v1/users/health', '3000'),
-      this.probeService('service-ingestion', 'Node Ingestion & Catalog API', '/api/v1/jobs/health', '5000'),
-      this.probeService('service-notification', 'Notification Outbox Dispatcher', '/api/v1/notifications/health', '4000'),
-      this.probeService('frontend-next', 'Next.js Candidate Application', '/', '3003'),
-      this.probeLocalAdmin('frontend-admin', 'Angular Operations Console')
+      this.probeService('service-scraper', 'Job collector', '/api/v1/admin/sources'),
+      this.probeService('service-resume', 'Resume tools', '/api/v1/resume/health'),
+      this.probeService('service-user', 'Accounts', '/api/v1/users/health'),
+      this.probeService('service-ingestion', 'Job processing', '/api/v1/jobs/health'),
+      this.probeService('service-notification', 'Email alerts', '/api/v1/notifications/health'),
+      this.probeService('frontend-next', 'Public website', '/'),
+      this.probeLocalAdmin('frontend-admin', 'Admin pages')
     ];
 
     return forkJoin(checks).pipe(
@@ -94,19 +94,19 @@ export class LiveOperationsAdapter implements OperationsAdapter {
   private probeService(
     service: string,
     displayName: string,
-    endpoint: string,
-    port: string
+    endpoint: string
   ): Observable<SystemHealth> {
     const start = performance.now();
-    return this.http.get<any>(endpoint, { headers: this.getAuthHeaders() }).pipe(
-      map(res => ({
+    return this.http.get(endpoint, { headers: this.getAuthHeaders(), responseType: 'text' }).pipe(
+      // Any successful answer counts: the website sends a page and the services send JSON
+      map(() => ({
         service,
         displayName,
         status: 'HEALTHY' as const,
         latencyMs: Math.max(1, Math.round(performance.now() - start)),
-        version: res?.version || '1.0.0',
-        endpoint: `http://localhost:${port}`,
-        details: res?.status || 'Online and responding',
+        version: '',
+        endpoint,
+        details: 'Answering normally',
         checkedAt: new Date().toISOString()
       })),
       catchError(err => of({
@@ -114,9 +114,9 @@ export class LiveOperationsAdapter implements OperationsAdapter {
         displayName,
         status: 'DOWN' as const,
         latencyMs: 0,
-        version: 'UNKNOWN',
-        endpoint: `http://localhost:${port}`,
-        details: `Connection failed: ${err.message || 'HTTP error'}`,
+        version: '',
+        endpoint,
+        details: err.status ? `Answered with error ${err.status}` : 'Did not answer',
         checkedAt: new Date().toISOString()
       }))
     );
@@ -130,7 +130,7 @@ export class LiveOperationsAdapter implements OperationsAdapter {
       latencyMs: 1,
       version: '1.0.0',
       endpoint: window.location.origin,
-      details: 'Active browser application runtime',
+      details: 'You are using it now',
       checkedAt: new Date().toISOString()
     });
   }
@@ -138,6 +138,7 @@ export class LiveOperationsAdapter implements OperationsAdapter {
   getTelemetry(): Observable<PipelineTelemetry> {
     return this.http.get<any>('/api/v1/admin/ingestion/status', { headers: this.getAuthHeaders() }).pipe(
       map(res => ({
+        activeJobs: res?.activeJobs ?? 0,
         activeConnectors: res?.activeConnectors ?? 0,
         totalConnectors: res?.totalConnectors ?? 0,
         throughputHourly: res?.throughputHourly ?? 0,
@@ -151,9 +152,31 @@ export class LiveOperationsAdapter implements OperationsAdapter {
   }
 
   getSources(): Observable<SourceConnector[]> {
-    return this.http.get<SourceConnector[]>('/api/v1/admin/sources', { headers: this.getAuthHeaders() }).pipe(
+    return this.http.get<any[]>('/api/v1/admin/sources', { headers: this.getAuthHeaders() }).pipe(
+      map(sources => (sources || []).map(s => this.toSource(s))),
       catchError(err => throwError(() => new Error(`Failed to fetch live sources: ${err.message}`)))
     );
+  }
+
+  /** The source registry uses its own field names (baseUrl, jobsCollected, lastRunAt...). */
+  private toSource(s: any): SourceConnector {
+    return {
+      id: s.id,
+      name: s.name,
+      url: s.url ?? s.baseUrl ?? '',
+      targetRegion: s.targetRegion ?? '',
+      status: s.status,
+      permissionStatus: s.permissionStatus,
+      permissionRef: s.permissionRef ?? '',
+      lastCrawledAt: s.lastCrawledAt ?? s.lastRunAt ?? '',
+      totalCollected: s.totalCollected ?? s.jobsCollected ?? 0,
+      errorCount: s.errorCount ?? 0,
+      // The server also sends enabled: false for a paused source; only DISABLED ones can't be turned on
+      enabled: s.status !== 'DISABLED',
+      disabledReason: s.disabledReason,
+      type: s.type,
+      fetchBudget: { maxRps: s.rateLimitRps ?? 0, dailyLimit: s.dailyLimit ?? 0 }
+    };
   }
 
   getCrawlRuns(sourceId?: string): Observable<CrawlRun[]> {
@@ -171,11 +194,12 @@ export class LiveOperationsAdapter implements OperationsAdapter {
 
   toggleSourcePause(sourceId: string, pause: boolean): Observable<SourceConnector> {
     const action = pause ? 'pause' : 'resume';
-    return this.http.put<SourceConnector>(
+    return this.http.put<any>(
       `/api/v1/admin/sources/${sourceId}/${action}`,
       {},
       { headers: this.getAuthHeaders() }
     ).pipe(
+      map(s => this.toSource(s)),
       catchError(err => throwError(() => new Error(`Failed to toggle source state: ${err.message}`)))
     );
   }
@@ -219,14 +243,14 @@ export class LiveOperationsAdapter implements OperationsAdapter {
           url: j.canonical_url || j.url,
           status: j.status || 'ACTIVE',
           latencyMs: j.latencyMs || 18,
-          scrapedAt: j.created_at || j.scrapedAt || new Date().toLocaleString(),
+          scrapedAt: j.created_at || j.scrapedAt || '',
           outboundClicks: j.outbound_clicks || j.outboundClicks || 0,
           rawDescription: j.raw_description || j.description,
           provenance: {
             duplicateCount: j.provenance?.duplicate_count || j.provenance?.duplicateCount || 1,
             duplicateHashes: j.provenance?.duplicate_hashes || j.provenance?.duplicateHashes || [],
-            firstSeenAt: j.provenance?.first_seen_at || j.created_at || new Date().toISOString(),
-            lastVerifiedAt: j.provenance?.last_verified_at || j.updated_at || new Date().toISOString(),
+            firstSeenAt: j.provenance?.first_seen_at || j.created_at || '',
+            lastVerifiedAt: j.provenance?.last_verified_at || j.updated_at || '',
             rawPayloadPreview: typeof j.provenance?.raw_payload_preview === 'string'
               ? j.provenance.raw_payload_preview
               : JSON.stringify(j, null, 2)

@@ -14,7 +14,12 @@ export class LoginComponent implements OnInit {
   selectedMode: AppMode = 'demo';
   selectedRole: OperatorRole = 'ADMIN';
 
-  liveEmail = 'admin@seekers.internal';
+  readonly roles: { role: OperatorRole; help: string }[] = [
+    { role: 'ADMIN', help: 'Can change everything' },
+    { role: 'OPERATOR', help: 'Can manage jobs and reports' },
+    { role: 'READ_ONLY', help: 'Can look, but not change anything' },
+  ];
+
   liveToken = '';
   errorMessage = '';
 
@@ -46,7 +51,7 @@ export class LoginComponent implements OnInit {
 
   async onLoginLive(): Promise<void> {
     if (!this.liveToken.trim()) {
-      this.errorMessage = 'Please provide an administrative bearer token or service key.';
+      this.errorMessage = 'Enter your staff access key.';
       return;
     }
     this.errorMessage = '';
@@ -54,7 +59,14 @@ export class LoginComponent implements OnInit {
       await this.authService.verifyAndLoginLive(this.liveToken.trim());
       this.router.navigate(['/overview']);
     } catch (err: any) {
-      this.errorMessage = err.message || 'Authentication failed: invalid operator credentials.';
+      this.errorMessage = this.explain(String(err?.message ?? ''));
     }
+  }
+
+  /** Server messages are written for developers; say what the person can do instead. */
+  private explain(reason: string): string {
+    if (/expired/i.test(reason)) return 'That key has expired. Ask for a new one.';
+    if (/fetch|network/i.test(reason)) return 'We could not reach the site. Check your connection and try again.';
+    return 'That key did not work. Check it and try again.';
   }
 }

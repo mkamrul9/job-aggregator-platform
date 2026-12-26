@@ -5,6 +5,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { HeaderComponent } from './header.component';
 import { AuthService } from '../../core/services/auth.service';
 import { OperationsService } from '../../core/services/operations.service';
+import { SharedModule } from '../../shared/shared.module';
 
 describe('HeaderComponent', () => {
   let component: HeaderComponent;
@@ -15,6 +16,7 @@ describe('HeaderComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [
+        SharedModule,
         RouterModule.forRoot([]),
         HttpClientTestingModule
       ],
@@ -35,9 +37,9 @@ describe('HeaderComponent', () => {
 
   it('should display console branding and active mode badge', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('seekers');
-    expect(el.textContent).toContain('console');
-    expect(el.textContent).toContain('Standalone Demo');
+    expect(el.textContent).toContain('Seekers');
+    expect(el.textContent).toContain('admin');
+    expect(el.textContent).toContain('Sample data');
   });
 
   it('should toggle role dropdown menu and switch roles', () => {
@@ -48,6 +50,14 @@ describe('HeaderComponent', () => {
     component.onSwitchRole('OPERATOR');
     expect(authService.currentRole).toBe('OPERATOR');
     expect(component.showRoleDropdown).toBeFalse();
+  });
+
+  it('should offer the live sign-in when leaving the sample data', () => {
+    authService.switchRole('ADMIN');
+    component.onLogout();
+    expect(authService.currentMode).toBe('live');
+    expect(authService.currentUser).toBeNull();
+    localStorage.clear();
   });
 
   it('should emit mobileMenuToggle when hamburger is clicked', () => {

@@ -100,6 +100,7 @@ services:
       RESUME_SERVICE_TOKEN: ${RESUME_SERVICE_TOKEN:?run node scripts/init-production.js first}
       INGESTION_SERVICE_URL: http://ingestion-service:5000
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?run node scripts/init-production.js first}
+      ADMIN_TOKEN_SECRET: ${ADMIN_TOKEN_SECRET:?run node scripts/init-production.js first}
       ALERT_UNSUBSCRIBE_SECRET: ${ALERT_UNSUBSCRIBE_SECRET:?run node scripts/init-production.js first}
       REPORT_IP_SALT: ${REPORT_IP_SALT:?run node scripts/init-production.js first}
       OBJECT_STORAGE_DIR: /app/data/storage

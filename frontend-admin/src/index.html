@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Seekers Operations Console — Administrative Dashboard</title>
-  <base href="/">
+  <title>Seekers admin</title>
+  <!-- Served under /admin/ in production; the script handles local runs at the root -->
+  <base href="/admin/">
   <script>
     (function() {
       var base = document.querySelector('base');
@@ -17,10 +18,12 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Seekers Ingestion & Operations Console — Distributed pipeline telemetry, crawler source connectors, catalog moderation, and DLQ quarantine triage.">
+  <meta name="description" content="Staff pages for looking after the Seekers job site.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#17593f">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
-<body class="bg-[#090d16] text-[#f8fafc]">
+<body>
   <app-root></app-root>
 </body>
 </html>

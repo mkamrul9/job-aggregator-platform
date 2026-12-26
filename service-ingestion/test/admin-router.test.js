@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const request = require('supertest');
 const { createIngestionApp } = require('../index');
 const { acquireOperationLock, releaseOperationLock } = require('../src/api/admin-router');
+const { createStaffKey } = require('../../scripts/create-staff-key');
 
 describe('service-ingestion Admin Router & Privileged Operations', () => {
   let app;
@@ -233,6 +234,37 @@ describe('service-ingestion Admin Router & Privileged Operations', () => {
     );
   });
 
+  describe('Staff keys made by scripts/create-staff-key.js', () => {
+    const person = { name: 'Rina Staff', email: 'rina@example.test' };
+
+    it('sign in with the chosen role', async () => {
+      for (const [role, expected] of [['admin', 'ADMIN'], ['operator', 'OPERATOR'], ['read-only', 'READ_ONLY']]) {
+        const { key } = createStaffKey({ ...person, role }, validKey);
+        const res = await request(app).get('/api/v1/admin/auth/me').set('Authorization', `Bearer ${key}`);
+        assert.strictEqual(res.status, 200);
+        assert.strictEqual(res.body.role, expected);
+        assert.strictEqual(res.body.email, person.email);
+        assert.strictEqual(res.body.name, person.name);
+      }
+    });
+
+    it('do not work when made with another secret', async () => {
+      const { key } = createStaffKey({ ...person, role: 'admin' }, 'another-secret');
+      const res = await request(app).get('/api/v1/admin/auth/me').set('Authorization', `Bearer ${key}`);
+      assert.strictEqual(res.status, 401);
+    });
+
+    it('are refused for missing details, unknown roles and long lifetimes', () => {
+      assert.throws(() => createStaffKey({ ...person, role: 'admin' }, ''), /ADMIN_TOKEN_SECRET/);
+      assert.throws(() => createStaffKey({ ...person, name: '', role: 'admin' }, validKey), /name/);
+      assert.throws(() => createStaffKey({ ...person, email: 'rina', role: 'admin' }, validKey), /email/);
+      assert.throws(() => createStaffKey({ ...person, role: 'constructor' }, validKey), /role/);
+      assert.throws(() => createStaffKey({ ...person, role: 'admin', days: 0 }, validKey), /Days/);
+      assert.throws(() => createStaffKey({ ...person, role: 'admin', days: 366 }, validKey), /Days/);
+      assert.throws(() => createStaffKey({ ...person, role: 'admin', days: NaN }, validKey), /Days/);
+    });
+  });
+
   it('rejects unauthenticated requests with 401 Unauthorized', async () => {
     const res = await request(app).get('/api/v1/admin/ingestion/status');
     assert.strictEqual(res.status, 401);
@@ -258,6 +290,21 @@ describe('service-ingestion Admin Router & Privileged Operations', () => {
     assert.strictEqual(res.body.totalJobs, 2);
     assert.strictEqual(res.body.activeJobs, 1);
     assert.strictEqual(res.body.deadLetters, 1);
+  });
+
+  it('GET /jobs reports the saved dates, never the time of the request', async () => {
+    delete mockJobs[1].created_at;
+    delete mockJobs[1].updated_at;
+    mockJobs[1].first_seen_at = new Date('2026-10-20T08:00:00Z');
+    mockJobs[1].last_seen_at = new Date('2026-10-27T08:00:00Z');
+
+    const res = await request(app)
+      .get('/api/v1/admin/jobs?status=FLAGGED')
+      .set('x-admin-key', validKey);
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.items[0].created_at, '2026-10-20T08:00:00.000Z');
+    assert.strictEqual(res.body.items[0].provenance.last_verified_at, '2026-10-27T08:00:00.000Z');
   });
 
   it('GET /auth/me returns operator principal and role', async () => {

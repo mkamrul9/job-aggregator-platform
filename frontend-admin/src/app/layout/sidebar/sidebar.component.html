@@ -1,123 +1,20 @@
-<aside class="w-full md:w-60 flex-shrink-0 bg-[var(--seekers-bg-elevated)] border-r border-[var(--seekers-border-medium)] p-4 flex flex-col justify-between h-full">
-  
-  <div>
-    <!-- Section Header -->
-    <div class="flex items-center justify-between mb-3 px-2">
-      <span class="text-[11px] font-semibold text-[var(--seekers-text-muted)] uppercase tracking-wider">
-        Operations Consoles
-      </span>
-      <button *ngIf="mobileOpen"
-              (click)="closeDrawer.emit()"
-              type="button"
-              class="md:hidden text-[var(--seekers-text-muted)] hover:text-white text-base">
-        ✕
-      </button>
-    </div>
-
-    <!-- Navigation Links -->
-    <nav class="space-y-1" aria-label="Operations Navigation">
-      
-      <!-- 1. Overview -->
-      <a routerLink="/overview"
-         routerLinkActive="bg-[var(--seekers-amber-dim)] text-[var(--seekers-amber-400)] border-[var(--seekers-amber-border)]"
-         [routerLinkActiveOptions]="{exact: true}"
-         (click)="onLinkClick()"
-         class="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-[var(--seekers-text-secondary)] hover:bg-[var(--seekers-bg-surface)] hover:text-white border border-transparent transition-colors">
-        <span class="flex items-center space-x-2">
-          <span>📊</span>
-          <span>Pipeline Health</span>
-        </span>
-        <span class="text-[10px] px-1.5 py-0.2 rounded bg-black/30 font-mono">LIVE</span>
-      </a>
-
-      <!-- 2. Crawler Sources -->
-      <a routerLink="/sources"
-         routerLinkActive="bg-[var(--seekers-amber-dim)] text-[var(--seekers-amber-400)] border-[var(--seekers-amber-border)]"
-         (click)="onLinkClick()"
-         class="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-[var(--seekers-text-secondary)] hover:bg-[var(--seekers-bg-surface)] hover:text-white border border-transparent transition-colors">
-        <span class="flex items-center space-x-2">
-          <span>🌐</span>
-          <span>Crawler Sources</span>
-        </span>
-        <span class="text-[10px] px-1.5 py-0.2 rounded bg-black/30 font-mono">7</span>
-      </a>
-
-      <!-- 3. Catalog & Moderation -->
-      <a routerLink="/catalog"
-         routerLinkActive="bg-[var(--seekers-amber-dim)] text-[var(--seekers-amber-400)] border-[var(--seekers-amber-border)]"
-         (click)="onLinkClick()"
-         class="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-[var(--seekers-text-secondary)] hover:bg-[var(--seekers-bg-surface)] hover:text-white border border-transparent transition-colors">
-        <span class="flex items-center space-x-2">
-          <span>📑</span>
-          <span>Catalog & Moderation</span>
-        </span>
-        <span class="text-[10px] px-1.5 py-0.2 rounded bg-black/30 font-mono">DEDUP</span>
-      </a>
-
-      <!-- 4. Queues & DLQ Recovery -->
-      <a routerLink="/queues"
-         routerLinkActive="bg-[var(--seekers-amber-dim)] text-[var(--seekers-amber-400)] border-[var(--seekers-amber-border)]"
-         (click)="onLinkClick()"
-         class="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-[var(--seekers-text-secondary)] hover:bg-[var(--seekers-bg-surface)] hover:text-white border border-transparent transition-colors">
-        <span class="flex items-center space-x-2">
-          <span>⚙️</span>
-          <span>Queues & DLQ</span>
-        </span>
-        <span class="text-[10px] px-1.5 py-0.2 rounded bg-black/30 font-mono">DLQ</span>
-      </a>
-
-      <!-- 5. Support Reports -->
-      <a routerLink="/support"
-         routerLinkActive="bg-[var(--seekers-amber-dim)] text-[var(--seekers-amber-400)] border-[var(--seekers-amber-border)]"
-         (click)="onLinkClick()"
-         class="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-[var(--seekers-text-secondary)] hover:bg-[var(--seekers-bg-surface)] hover:text-white border border-transparent transition-colors">
-        <span class="flex items-center space-x-2">
-          <span>🎫</span>
-          <span>Support Queue</span>
-        </span>
-        <span class="text-[10px] px-1.5 py-0.2 rounded bg-black/30 font-mono">RPT</span>
-      </a>
-
-      <!-- 6. Audit History -->
-      <a routerLink="/audit"
-         routerLinkActive="bg-[var(--seekers-amber-dim)] text-[var(--seekers-amber-400)] border-[var(--seekers-amber-border)]"
-         (click)="onLinkClick()"
-         class="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-[var(--seekers-text-secondary)] hover:bg-[var(--seekers-bg-surface)] hover:text-white border border-transparent transition-colors">
-        <span class="flex items-center space-x-2">
-          <span>📜</span>
-          <span>Audit History</span>
-        </span>
-        <span class="text-[10px] px-1.5 py-0.2 rounded bg-black/30 font-mono">LOG</span>
-      </a>
-
-    </nav>
+<div class="flex h-full w-full flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 md:w-60">
+  <div *ngIf="mobileOpen" class="mb-2 flex items-center justify-between pl-3">
+    <span class="section-title">Menu</span>
+    <button type="button" class="btn-icon" aria-label="Close menu" (click)="closeDrawer.emit()">
+      <app-icon name="close" />
+    </button>
   </div>
 
-  <!-- System Provenance Card -->
-  <div class="mt-8 p-3 rounded-md bg-[var(--seekers-bg-surface)] border border-[var(--seekers-border-subtle)] text-[11px] text-[var(--seekers-text-muted)] space-y-1.5">
-    <div class="font-semibold text-[var(--seekers-text-secondary)] text-xs flex items-center justify-between">
-      <span>System Envelope</span>
-      <span class="text-[var(--seekers-success)]">VERIFIED</span>
-    </div>
-    <div class="flex justify-between">
-      <span>Framework:</span>
-      <span class="font-mono text-[var(--seekers-text-secondary)]">Angular 18 (SCSS)</span>
-    </div>
-    <div class="flex justify-between">
-      <span>Market Scope:</span>
-      <span class="font-mono text-[var(--seekers-text-secondary)]">BD / South Asia</span>
-    </div>
-    <div class="flex justify-between">
-      <span>Host Profile:</span>
-      <span class="font-mono text-[var(--seekers-amber-400)]">$0 Free Tier</span>
-    </div>
-    <div class="flex justify-between">
-      <span>Active Mode:</span>
-      <span class="font-mono"
-            [ngClass]="authService.isDemoMode() ? 'text-[var(--seekers-amber-400)]' : 'text-emerald-400'">
-        {{ authService.isDemoMode() ? 'Synthetic Demo' : 'Live Fleet' }}
-      </span>
-    </div>
-  </div>
-
-</aside>
+  <nav class="space-y-1" aria-label="Main menu">
+    <a *ngFor="let item of items"
+       [routerLink]="item.link"
+       routerLinkActive="!bg-[var(--brand-soft)] !text-[var(--brand-strong)] font-semibold"
+       ariaCurrentWhenActive="page"
+       (click)="onLinkClick()"
+       class="flex min-h-[44px] items-center gap-3 rounded-[10px] px-3 py-2 font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]">
+      <app-icon [name]="item.icon" />
+      {{ item.label }}
+    </a>
+  </nav>
+</div>

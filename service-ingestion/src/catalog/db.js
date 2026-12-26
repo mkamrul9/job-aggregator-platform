@@ -38,6 +38,7 @@ async function ensureMongoIndexes(jobsCollection, deadLettersCollection = null) 
     // 5. Lifecycle and filtering indexes
     await jobsCollection.createIndex({ status: 1 }, { name: 'idx_jobs_status' });
     await jobsCollection.createIndex({ published_at: -1 }, { name: 'idx_jobs_published_at' });
+    await jobsCollection.createIndex({ first_seen_at: -1, _id: -1 }, { name: 'idx_jobs_first_seen_at' });
     await jobsCollection.createIndex({ location: 1 }, { name: 'idx_jobs_location' });
     await jobsCollection.createIndex({ remote_eligibility: 1 }, { name: 'idx_jobs_remote_eligibility' });
     await jobsCollection.createIndex({ job_type: 1 }, { name: 'idx_jobs_job_type' });

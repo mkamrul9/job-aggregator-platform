@@ -67,6 +67,33 @@ searchable within a few minutes. Open your domain and search.
 
 The Firebase web settings are built into the pages. After changing them, run the `up -d --build` command again.
 
+## 4. Let staff into the admin page
+
+The admin page at `https://your-domain/admin/` opens with sample data. To manage the real site, each person needs
+their own staff key. Make it on the server, in the project folder:
+
+```bash
+node scripts/create-staff-key.js "Full Name" name@example.com admin
+```
+
+| Role | What they can do |
+|---|---|
+| `admin` | Everything, including pausing job sources and rebuilding search |
+| `operator` | Manage job listings, rejected jobs and user reports |
+| `read-only` | Look, but not change anything |
+
+A key works for 30 days. Add a number at the end for a different length, up to 365 days. Send it privately, like a
+password: it is shown once and saved nowhere. The person opens the admin page, opens the menu at the top right,
+chooses **Sign in to the live site** and enters the key.
+
+**If a key gets out, or someone leaves,** cancel all keys at once: clear the value after `ADMIN_TOKEN_SECRET=` in
+`.env`, then run these and make new keys for everyone who still needs one. A single key cannot be cancelled by itself.
+
+```bash
+node scripts/init-production.js
+docker compose -f docker-compose.prod.yml up -d
+```
+
 ## Updating
 
 ```bash
@@ -96,7 +123,7 @@ Copy the files off the server, keep `.env` somewhere safe, and practise a restor
 | Follow the logs | `docker compose -f docker-compose.prod.yml logs -f --tail 100` |
 | See job collection | `docker compose -f docker-compose.prod.yml logs scraper-service --tail 50` |
 | Start monitoring | `docker compose -f docker-compose.prod.yml --profile monitoring up -d`, then `ssh -L 3004:localhost:3004 your-server` and open <http://localhost:3004> |
-| Admin console | `https://your-domain/admin/` |
+| Admin page | `https://your-domain/admin/`, with a [staff key](#4-let-staff-into-the-admin-page) |
 | Load test | See the top of `scripts/load-test.js`. Never point it at a site that people are using |
 
 ## Good to know

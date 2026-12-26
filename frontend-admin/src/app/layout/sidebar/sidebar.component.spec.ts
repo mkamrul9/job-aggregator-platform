@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterModule } from '@angular/router';
 import { SidebarComponent } from './sidebar.component';
 import { AuthService } from '../../core/services/auth.service';
+import { SharedModule } from '../../shared/shared.module';
 
 describe('SidebarComponent', () => {
   let component: SidebarComponent;
@@ -10,7 +11,7 @@ describe('SidebarComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [RouterModule.forRoot([])],
+      imports: [SharedModule, RouterModule.forRoot([])],
       declarations: [SidebarComponent],
       providers: [AuthService]
     }).compileComponents();
@@ -30,12 +31,12 @@ describe('SidebarComponent', () => {
     expect(links.length).toBe(6);
 
     const text = el.textContent || '';
-    expect(text).toContain('Pipeline Health');
-    expect(text).toContain('Crawler Sources');
-    expect(text).toContain('Catalog & Moderation');
-    expect(text).toContain('Queues & DLQ');
-    expect(text).toContain('Support Queue');
-    expect(text).toContain('Audit History');
+    expect(text).toContain('Overview');
+    expect(text).toContain('Job sources');
+    expect(text).toContain('Job listings');
+    expect(text).toContain('Processing');
+    expect(text).toContain('User reports');
+    expect(text).toContain('Activity log');
   });
 
   it('should emit closeDrawer on mobile link click', () => {

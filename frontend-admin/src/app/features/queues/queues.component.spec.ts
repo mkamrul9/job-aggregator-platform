@@ -6,6 +6,7 @@ import { QueuesComponent } from './queues.component';
 import { OperationsService } from '../../core/services/operations.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DeadLetterItem } from '../../core/models/operations.models';
+import { SharedModule } from '../../shared/shared.module';
 
 describe('QueuesComponent', () => {
   let component: QueuesComponent;
@@ -16,7 +17,7 @@ describe('QueuesComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      imports: [FormsModule, HttpClientTestingModule],
+      imports: [SharedModule, FormsModule, HttpClientTestingModule],
       declarations: [QueuesComponent],
       providers: [OperationsService, AuthService]
     }).compileComponents();
@@ -36,10 +37,10 @@ describe('QueuesComponent', () => {
   it('should render Kafka lag and DLQ table', () => {
     const el = fixture.nativeElement as HTMLElement;
     const text = el.textContent || '';
-    expect(text).toContain('Kafka Topic Partition Lag');
-    expect(text).toContain('Quarantined Dead-Letter Queue (DLQ)');
-    expect(text).toContain('job.collected.v1');
-    expect(text).toContain('mongo-ingestion-group');
+    expect(text).toContain('Waiting to appear in search');
+    expect(text).toContain('Rejected jobs');
+    expect(text).toContain('dlq_poison_8841');
+    expect(text).toContain('Needs attention');
   });
 
   it('should inspect DLQ item', () => {
