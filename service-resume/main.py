@@ -1,14 +1,18 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Response
+from fastapi import FastAPI, Form, UploadFile, File, HTTPException, Response
 from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
-from pypdf import PdfReader, PdfWriter
-import spacy
-from spacy.matcher import PhraseMatcher
-import io
-import json
-import time
+import asyncio
+import os
 import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+from typing import Literal
+
+from ats import analyze
+from documents import MAX_FILE_BYTES, DocumentError, read_document, read_pdf
+from resume_builder import Resume, UnsupportedCharacters, render_docx, render_pdf
+from skill_matcher import SKILLS, find_skills as extract_skills_from_text
 
 START_TIME = time.time()
 PARSED_COUNTER = 0
@@ -18,70 +22,6 @@ app = FastAPI(
     description="Stateless text-layer PDF parser extracting canonical technology skills using spaCy.",
     version="1.0.0"
 )
-
-# 1. Load the NLP Model and initialize the Matcher
-nlp = spacy.load("en_core_web_sm")
-matcher = PhraseMatcher(nlp.vocab, attr="LOWER")
-
-TECH_SKILLS = [
-    "React", "Angular", "Vue", "Next.js", "Node.js", "NestJS", "TypeScript", "JavaScript",
-    "Python", "FastAPI", "Django", "Flask", "Go", "Java", "Spring Boot",
-    "Docker", "Kubernetes", "PostgreSQL", "MongoDB", "Kafka", "Redis", "Microservices",
-    "AWS", "Terraform", "CI/CD", "Linux", "gRPC", "GraphQL", "TailwindCSS"
-]
-
-CANONICAL_ALIASES = {
-    "golang": "Go",
-    "go language": "Go",
-    "go lang": "Go",
-    "go programming": "Go",
-    "js": "JavaScript",
-    "javascript": "JavaScript",
-    "ts": "TypeScript",
-    "typescript": "TypeScript",
-    "postgres": "PostgreSQL",
-    "postgresql": "PostgreSQL",
-    "mongo": "MongoDB",
-    "mongodb": "MongoDB",
-    "k8s": "Kubernetes",
-    "kubernetes": "Kubernetes",
-    "aws": "AWS",
-    "react": "React",
-    "reactjs": "React",
-    "angular": "Angular",
-    "vue": "Vue",
-    "vuejs": "Vue",
-    "nextjs": "Next.js",
-    "next.js": "Next.js",
-    "nodejs": "Node.js",
-    "node.js": "Node.js",
-    "nestjs": "NestJS",
-    "nest.js": "NestJS",
-    "python": "Python",
-    "fastapi": "FastAPI",
-    "django": "Django",
-    "flask": "Flask",
-    "java": "Java",
-    "spring boot": "Spring Boot",
-    "docker": "Docker",
-    "kafka": "Kafka",
-    "redis": "Redis",
-    "microservices": "Microservices",
-    "terraform": "Terraform",
-    "ci/cd": "CI/CD",
-    "linux": "Linux",
-    "grpc": "gRPC",
-    "graphql": "GraphQL",
-    "tailwindcss": "TailwindCSS",
-}
-
-for skill in TECH_SKILLS:
-    # Exclude ambiguous plain English word "go" from generic lowercase phrase matching
-    if skill.lower() != "go":
-        CANONICAL_ALIASES[skill.lower()] = skill
-
-patterns = [nlp.make_doc(term) for term in CANONICAL_ALIASES.keys()]
-matcher.add("SKILLS", patterns)
 
 def generate_sample_pdf_bytes(title: str, text: str) -> bytes:
     """Generates standard conformant PDF 1.4 bytes in-memory with real selectable text."""
@@ -109,122 +49,24 @@ def generate_sample_pdf_bytes(title: str, text: str) -> bytes:
 
     return header + obj1 + obj2 + obj3 + obj4 + obj5 + xref.encode("latin-1") + trailer.encode("latin-1")
 
-def extract_skills_from_text(text: str) -> list[str]:
-    """Tokenizes text with spaCy and extracts canonical technology skills without false positives."""
-    if not text:
-        return []
-    doc = nlp(text)
-    matches = matcher(doc)
-    extracted_skills = set()
-    for match_id, start, end in matches:
-        span = doc[start:end]
-        canonical_skill = CANONICAL_ALIASES.get(span.text.lower(), span.text)
-        extracted_skills.add(canonical_skill)
-
-    # Disambiguate Go programming language:
-    # Match "Go" if written capitalized and in technical context (skills list or adjacent to tech keywords)
-    if re.search(r'(?:\bSkills?\b[^\n]*\bGo\b)|(?:\bGo\s*[,/|]\s*(?:Python|Java|Rust|TypeScript|Docker|React|C\+\+|Node|Postgres|FastAPI))|(?:\b(?:Python|Java|Rust|TypeScript|Docker|React|C\+\+|Node|Postgres|FastAPI)\s*[,/|]\s*Go\b)', text):
-        extracted_skills.add("Go")
-
-    return sorted(list(extracted_skills))
-
 def _do_extract_skills(pdf_bytes: bytes, max_pages: int = 50) -> dict:
     start_time = time.time()
-
-    # 1. Signature check
-    if not pdf_bytes.startswith(b"%PDF"):
-        return {
-            "success": False,
-            "error_code": "INVALID_PDF_SIGNATURE",
-            "error_message": "Document does not start with valid %PDF header.",
-            "skills": []
-        }
-
-    # 2. Maximum byte size check (10MB)
-    if len(pdf_bytes) > 10 * 1024 * 1024:
-        return {
-            "success": False,
-            "error_code": "FILE_TOO_LARGE",
-            "error_message": "File size exceeds the 10MB limit.",
-            "skills": []
-        }
-
+    elapsed = lambda: max(1, int((time.time() - start_time) * 1000))
     try:
-        pdf_stream = io.BytesIO(pdf_bytes)
-        reader = PdfReader(pdf_stream)
-
-        # 3. Encryption check
-        if reader.is_encrypted:
-            return {
-                "success": False,
-                "error_code": "ENCRYPTED_PDF",
-                "error_message": "Document is password protected or encrypted.",
-                "skills": []
-            }
-
-        total_pages = len(reader.pages)
-        pages_to_process = reader.pages[:max_pages]
-        processed_pages = len(pages_to_process)
-        extracted_pages = []
-
-        # 4. Bounded page text extraction
-        for page in pages_to_process:
-            try:
-                page_text = page.extract_text() or ""
-                if page_text.strip():
-                    extracted_pages.append(page_text.strip())
-            except Exception:
-                continue
-
-        raw_text = " ".join(extracted_pages).strip()
-        elapsed_ms = max(1, int((time.time() - start_time) * 1000))
-
-        # 5. Text extraction & page limit evaluation
-        if not raw_text:
-            if total_pages > max_pages:
-                # Do NOT mislabel truncated multi-page documents as SCANNED
-                return {
-                    "success": False,
-                    "error_code": "PAGE_LIMIT_EXCEEDED",
-                    "error_message": f"Document has {total_pages} pages exceeding supported {max_pages}-page ceiling, with no selectable text found in the first {max_pages} pages.",
-                    "total_pages": total_pages,
-                    "pages_processed": processed_pages,
-                    "skills": [],
-                    "processing_time_ms": elapsed_ms
-                }
-            return {
-                "success": False,
-                "error_code": "SCANNED_PDF_NO_TEXT",
-                "error_message": "No selectable text layer found. Scanned documents require OCR, which is disabled under the $0 budget profile.",
-                "total_pages": total_pages,
-                "pages_processed": processed_pages,
-                "skills": [],
-                "processing_time_ms": elapsed_ms
-            }
-
-        # 6. Skill extraction
-        skills = extract_skills_from_text(raw_text)
-
-        return {
-            "success": True,
-            "skills": skills,
-            "total_pages": total_pages,
-            "pages_processed": processed_pages,
-            "page_count": total_pages,
-            "partial_extraction": total_pages > max_pages,
-            "character_count": len(raw_text),
-            "processing_time_ms": elapsed_ms
-        }
-
-    except Exception as e:
-        elapsed_ms = max(1, int((time.time() - start_time) * 1000))
-        return {
-            "success": False,
-            "error_code": "MALFORMED_PDF",
-            "error_message": f"Malformed PDF structure: {str(e)}",
-            "skills": [],
-            "processing_time_ms": elapsed_ms
-        }
+        doc = read_pdf(pdf_bytes, max_pages)
+    except DocumentError as e:
+        return {"success": False, "error_code": e.code, "error_message": e.message, **e.details,
+                "skills": [], "processing_time_ms": elapsed()}
+    return {
+        "success": True,
+        "skills": extract_skills_from_text(doc["text"]),
+        "total_pages": doc["total_pages"],
+        "pages_processed": doc["pages_processed"],
+        "page_count": doc["total_pages"],
+        "partial_extraction": doc["total_pages"] > max_pages,
+        "character_count": len(doc["text"]),
+        "processing_time_ms": elapsed(),
+    }
 
 _executor = ThreadPoolExecutor(max_workers=4)
 
@@ -266,8 +108,8 @@ def get_metrics():
 def health_check():
     return {
         "status": "Resume Extractor Service is running.",
-        "model": "en_core_web_sm",
-        "skills_vocabulary_size": len(TECH_SKILLS),
+        "model": "spaCy tokenizer and phrase matcher",
+        "skills_vocabulary_size": len(SKILLS),
         "runtime": "Python 3.11 / FastAPI",
         "limits": {
             "max_file_size_bytes": 10 * 1024 * 1024,
@@ -332,6 +174,64 @@ async def parse_resume(file: UploadFile = File(...)):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error processing NLP: {str(e)}")
+
+# ─── ATS CHECK AND RESUME MAKER ───────────────────────────────────────────────
+# Files are read in memory and never stored. The work is pure CPU, so each process does two pieces at a
+# time and the rest wait their turn. Beyond this many requests, new ones are refused quickly instead
+# of queueing until every caller times out.
+_slots = threading.BoundedSemaphore(int(os.getenv("RESUME_MAX_PARALLEL", "40")))
+_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="resume-tools")
+
+def _warm_up():
+    """Prepares the fonts at startup, so the first visitors do not wait for it."""
+    try:
+        render_pdf(Resume(name="Warm up"))
+    except Exception as e:
+        print(f"PDF fonts are not ready: {e}")
+
+_workers.submit(_warm_up)
+
+async def _run_limited(fn, *args):
+    if not _slots.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="BUSY: Many people are using this right now. Please try again in a few seconds.",
+                            headers={"Retry-After": "3"})
+    try:
+        return await asyncio.get_running_loop().run_in_executor(_workers, fn, *args)
+    finally:
+        _slots.release()
+
+@app.post("/ats/analyze")
+async def analyze_resume(
+    file: UploadFile | None = File(None),
+    resume_text: str = Form("", max_length=100_000),
+    job_description: str = Form("", max_length=60_000),
+    job_title: str = Form("", max_length=300),
+):
+    data = await file.read(MAX_FILE_BYTES + 1) if file else b""
+    if not data and len(resume_text.strip()) < 30:
+        raise HTTPException(status_code=400, detail="NO_RESUME: Upload a resume or paste its text.")
+
+    def work():
+        document = read_document(data, file.filename or "") if data else {"text": resume_text.strip(), "kind": "text"}
+        return analyze(document, job_description, job_title)
+
+    try:
+        return await _run_limited(work)
+    except DocumentError as e:
+        status = {"FILE_TOO_LARGE": 413, "UNSUPPORTED_FILE": 415}.get(e.code, 422)
+        raise HTTPException(status_code=status, detail=f"{e.code}: {e.message}")
+
+@app.post("/render/{format}")
+async def render_resume(format: Literal["pdf", "docx"], resume: Resume):
+    try:
+        content = await _run_limited(render_pdf if format == "pdf" else render_docx, resume)
+    except UnsupportedCharacters as e:
+        raise HTTPException(status_code=422, detail=f"UNSUPPORTED_CHARACTERS: The PDF font has no {' '.join(e.characters)}. "
+                                                    "Remove these characters or download the Word version.")
+    name = "_".join([*re.findall(r"[A-Za-z0-9]+", resume.name), "Resume"])
+    media = "application/pdf" if format == "pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return Response(content, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}.{format}"',
+                                                        "Cache-Control": "no-store"})
 
 # ─── STANDALONE HTML/CSS RESUME EXTRACTOR CONSOLE ─────────────────────────────
 DEMO_HTML = """<!DOCTYPE html>
@@ -482,7 +382,7 @@ DEMO_HTML = """<!DOCTYPE html>
       <div>
         <div class="brand-title">seekers <span>extractor</span></div>
         <div style="font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">
-          Python 3.11 • spaCy 3.8 (en_core_web_sm) • pypdf
+          Python 3.11 • spaCy 3.8 • pypdf
         </div>
       </div>
     </div>
@@ -655,7 +555,7 @@ DEMO_HTML = """<!DOCTYPE html>
         formData.append('file', activeFile);
 
         progressFill.style.width = '60%';
-        progressStatus.textContent = 'Executing spaCy PhraseMatcher on en_core_web_sm...';
+        progressStatus.textContent = 'Matching skills with spaCy...';
 
         const response = await fetch('/parse', {
           method: 'POST',

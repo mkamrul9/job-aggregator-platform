@@ -10,8 +10,6 @@
  * consistency (SHA-256 hash match), and supported event matrix dispatch.
  */
 
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const { normalizeCanonicalUrl } = require('../models/job');
 
@@ -20,72 +18,17 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 const SHA256_REGEX = /^[a-f0-9]{64}$/;
 
-// Load authoritative schemas
-const CONTRACTS_DIR = path.resolve(__dirname, '../../../contracts/events');
-let ENVELOPE_SCHEMA = null;
-let JOB_COLLECTED_SCHEMA = null;
-
-try {
-  const envelopePath = path.join(CONTRACTS_DIR, 'envelope.schema.json');
-  if (fs.existsSync(envelopePath)) {
-    ENVELOPE_SCHEMA = JSON.parse(fs.readFileSync(envelopePath, 'utf8'));
-  }
-  const jobCollectedPath = path.join(CONTRACTS_DIR, 'job.collected.v1.schema.json');
-  if (fs.existsSync(jobCollectedPath)) {
-    JOB_COLLECTED_SCHEMA = JSON.parse(fs.readFileSync(jobCollectedPath, 'utf8'));
-  }
-} catch (err) {
-  console.warn('⚠️ Warning loading authoritative schemas from contracts/events:', err.message);
-}
-
-// Fallback embedded schemas if file system lookup fails in certain sandbox environments
-if (!ENVELOPE_SCHEMA) {
-  ENVELOPE_SCHEMA = {
-    type: 'object',
-    required: ['event_id', 'event_type', 'schema_version', 'producer', 'timestamp', 'correlation_id', 'payload'],
-    properties: {
-      event_id: { type: 'string', format: 'uuid' },
-      event_type: { type: 'string', pattern: '^[a-z0-9]+(\\.[a-z0-9]+)+\\.v[1-9][0-9]*$' },
-      schema_version: { type: 'string', pattern: '^[1-9][0-9]*\\.[0-9]+\\.[0-9]+$' },
-      producer: {
-        type: 'string',
-        enum: ['service-scraper', 'service-ingestion', 'service-user', 'service-resume', 'service-notification'],
-      },
-      timestamp: { type: 'string', format: 'date-time' },
-      correlation_id: { type: 'string', format: 'uuid' },
-      causation_id: { type: ['string', 'null'], format: 'uuid' },
-      payload: { type: 'object' },
-    },
-    additionalProperties: false,
-  };
-}
-
-if (!JOB_COLLECTED_SCHEMA) {
-  JOB_COLLECTED_SCHEMA = {
-    type: 'object',
-    required: ['source', 'source_job_id', 'url', 'source_url_hash', 'title', 'company', 'location', 'description', 'collected_at'],
-    properties: {
-      source: { type: 'string', minLength: 2, maxLength: 64 },
-      source_job_id: { type: 'string', minLength: 1, maxLength: 128 },
-      url: { type: 'string', format: 'uri' },
-      source_url_hash: { type: 'string', pattern: '^[a-f0-9]{64}$' },
-      title: { type: 'string', minLength: 2, maxLength: 200 },
-      company: { type: 'string', minLength: 1, maxLength: 150 },
-      location: { type: 'string', minLength: 2, maxLength: 150 },
-      description: { type: 'string', minLength: 10 },
-      collected_at: { type: 'string', format: 'date-time' },
-      raw_html: { type: 'string' },
-    },
-    additionalProperties: false,
-  };
-}
+// Packaged copies of contracts/events/*.schema.json: the service image does not contain the
+// repository's contracts directory. contracts/validate-contracts.js fails if they drift.
+const ENVELOPE_SCHEMA = require('./schemas/envelope.schema.json');
+const JOB_COLLECTED_SCHEMA = require('./schemas/job.collected.v1.schema.json');
 
 /**
  * Authoritative matrix of events and schema versions supported by service-ingestion.
  */
 const SUPPORTED_EVENT_MATRIX = {
   'job.collected.v1': {
-    supportedVersions: ['1.0.0'],
+    supportedVersions: ['1.0.0', '1.1.0'],
     payloadSchema: JOB_COLLECTED_SCHEMA,
   },
 };
@@ -148,6 +91,21 @@ function validateValueAgainstProperty(val, prop, propName) {
         errors.push(`Field '${propName}' must be a valid URI, got '${val}'`);
       }
     }
+  }
+
+  if (typeof val === 'number' && prop.minimum !== undefined && val < prop.minimum) {
+    errors.push(`Field '${propName}' value ${val} < minimum ${prop.minimum}`);
+  }
+
+  if (Array.isArray(val)) {
+    if (prop.maxItems !== undefined && val.length > prop.maxItems) {
+      errors.push(`Field '${propName}' has ${val.length} items > maxItems ${prop.maxItems}`);
+    }
+    if (prop.items) {
+      val.forEach((item, i) => errors.push(...validateValueAgainstProperty(item, prop.items, `${propName}[${i}]`)));
+    }
+  } else if (val && typeof val === 'object' && prop.properties) {
+    errors.push(...validateSchema(val, prop, `Field '${propName}'`));
   }
 
   if (prop.enum && !prop.enum.includes(val)) {

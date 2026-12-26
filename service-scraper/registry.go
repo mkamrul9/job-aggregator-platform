@@ -3,6 +3,9 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"sort"
+	"strings"
 	"sync"
 )
 
@@ -10,6 +13,142 @@ var (
 	registryLock   sync.RWMutex
 	sourceRegistry = make(map[string]SourceConfig)
 )
+
+// Company boards checked on 2026-12-25. Override a list without a rebuild by setting
+// GREENHOUSE_BOARDS, ASHBY_BOARDS or LEVER_BOARDS to "slug:Name,slug:Name".
+var greenhouseBoards = []Board{
+	{"stripe", "Stripe"},
+	{"airbnb", "Airbnb"},
+	{"gitlab", "GitLab"},
+	{"cloudflare", "Cloudflare"},
+	{"databricks", "Databricks"},
+	{"figma", "Figma"},
+	{"discord", "Discord"},
+	{"coinbase", "Coinbase"},
+	{"reddit", "Reddit"},
+	{"dropbox", "Dropbox"},
+	{"elastic", "Elastic"},
+	{"mongodb", "MongoDB"},
+	{"datadog", "Datadog"},
+	{"twilio", "Twilio"},
+	{"instacart", "Instacart"},
+	{"robinhood", "Robinhood"},
+	{"lyft", "Lyft"},
+	{"pinterest", "Pinterest"},
+	{"asana", "Asana"},
+	{"anthropic", "Anthropic"},
+	{"affirm", "Affirm"},
+	{"airtable", "Airtable"},
+	{"betterment", "Betterment"},
+	{"brex", "Brex"},
+	{"calendly", "Calendly"},
+	{"canonical", "Canonical"},
+	{"chime", "Chime"},
+	{"contentful", "Contentful"},
+	{"deliveroo", "Deliveroo"},
+	{"duolingo", "Duolingo"},
+	{"epicgames", "Epic Games"},
+	{"fastly", "Fastly"},
+	{"fivetran", "Fivetran"},
+	{"flexport", "Flexport"},
+	{"grafanalabs", "Grafana Labs"},
+	{"gusto", "Gusto"},
+	{"hellofresh", "HelloFresh"},
+	{"hubspotjobs", "HubSpot"},
+	{"intercom", "Intercom"},
+	{"klaviyo", "Klaviyo"},
+	{"launchdarkly", "LaunchDarkly"},
+	{"mercury", "Mercury"},
+	{"monzo", "Monzo"},
+	{"mozilla", "Mozilla"},
+	{"n26", "N26"},
+	{"newrelic", "New Relic"},
+	{"okta", "Okta"},
+	{"samsara", "Samsara"},
+	{"scaleai", "Scale AI"},
+	{"sofi", "SoFi"},
+	{"squarespace", "Squarespace"},
+	{"toast", "Toast"},
+	{"tripadvisor", "Tripadvisor"},
+	{"vercel", "Vercel"},
+	{"waymo", "Waymo"},
+	{"wikimedia", "Wikimedia Foundation"},
+	{"wise", "Wise"},
+	{"zscaler", "Zscaler"},
+	{"adyen", "Adyen"},
+}
+
+var ashbyBoards = []Board{
+	{"openai", "OpenAI"},
+	{"notion", "Notion"},
+	{"linear", "Linear"},
+	{"ramp", "Ramp"},
+	{"supabase", "Supabase"},
+	{"posthog", "PostHog"},
+	{"clickup", "ClickUp"},
+	{"cohere", "Cohere"},
+	{"decagon", "Decagon"},
+	{"elevenlabs", "ElevenLabs"},
+	{"harvey", "Harvey"},
+	{"lovable", "Lovable"},
+	{"multiverse", "Multiverse"},
+	{"perplexity", "Perplexity"},
+	{"plaid", "Plaid"},
+	{"quora", "Quora"},
+	{"replit", "Replit"},
+	{"sentry", "Sentry"},
+	{"sierra", "Sierra"},
+	{"wealthsimple", "Wealthsimple"},
+	{"zapier", "Zapier"},
+}
+
+var leverBoards = []Board{
+	{"palantir", "Palantir"},
+	{"veeva", "Veeva"},
+	{"binance", "Binance"},
+	{"15five", "15Five"},
+	{"gopuff", "Gopuff"},
+	{"jumpcloud", "JumpCloud"},
+	{"matchgroup", "Match Group"},
+	{"outreach", "Outreach"},
+	{"pointclickcare", "PointClickCare"},
+	{"ro", "Ro"},
+	{"wealthfront", "Wealthfront"},
+	{"zoox", "Zoox"},
+}
+
+func boardsFromEnv(key string, fallback []Board) []Board {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	var out []Board
+	for _, item := range strings.Split(raw, ",") {
+		slug, name, _ := strings.Cut(strings.TrimSpace(item), ":")
+		slug = strings.TrimSpace(slug)
+		if slug == "" {
+			continue
+		}
+		if name = strings.TrimSpace(name); name == "" {
+			name = slug
+		}
+		out = append(out, Board{Slug: slug, Name: name})
+	}
+	return out
+}
+
+// publicFeed describes a free job feed that asks for attribution and a link to its own page.
+func publicFeed(id, name, baseURL, attribution, permission string, hosts ...string) SourceConfig {
+	return SourceConfig{
+		ID: id, Name: name, Version: "1.0.0", Owner: "Seekers Ingestion Team",
+		ApprovedHosts: hosts, PermissionRef: permission, ReviewDate: "2026-12-25",
+		FieldsCoverage: []string{"title", "company", "location", "description", "url", "source_job_id"},
+		Attribution:    attribution,
+		FetchBudget:    FetchBudget{MaxRequestsPerSecond: 1.0, MaxBurst: 1, DailyLimit: 200},
+		TimeoutSeconds: 60, RetentionDays: 90, ExpiryDays: 21, Enabled: true,
+		Type: "json_api", BaseURL: baseURL, IntervalMinutes: 360,
+	}
+}
 
 func init() {
 	// Register sources with explicit operational provenance and verifiable configuration
@@ -29,12 +168,14 @@ func init() {
 				MaxBurst:             5,
 				DailyLimit:           5000,
 			},
-			TimeoutSeconds: 15,
-			RetentionDays:  90,
-			ExpiryDays:     30,
-			Enabled:        true,
-			Type:           "json_api",
-			BaseURL:        "https://boards-api.greenhouse.io/v1/boards",
+			TimeoutSeconds:  60,
+			RetentionDays:   90,
+			ExpiryDays:      3,
+			Enabled:         true,
+			Type:            "json_api",
+			BaseURL:         "https://boards-api.greenhouse.io/v1/boards",
+			Boards:          boardsFromEnv("GREENHOUSE_BOARDS", greenhouseBoards),
+			IntervalMinutes: 360,
 		},
 		{
 			ID:             "lever-feed",
@@ -51,13 +192,45 @@ func init() {
 				MaxBurst:             5,
 				DailyLimit:           5000,
 			},
-			TimeoutSeconds: 15,
-			RetentionDays:  90,
-			ExpiryDays:     30,
-			Enabled:        true,
-			Type:           "json_api",
-			BaseURL:        "https://api.lever.co/v0/postings",
+			TimeoutSeconds:  60,
+			RetentionDays:   90,
+			ExpiryDays:      3,
+			Enabled:         true,
+			Type:            "json_api",
+			BaseURL:         "https://api.lever.co/v0/postings",
+			Boards:          boardsFromEnv("LEVER_BOARDS", leverBoards),
+			IntervalMinutes: 360,
 		},
+		{
+			ID:              "ashby-feed",
+			Name:            "Ashby Public Job Postings API",
+			Version:         "1.0.0",
+			Owner:           "Seekers Ingestion Team",
+			ApprovedHosts:   []string{"api.ashbyhq.com"},
+			PermissionRef:   "Public job posting API documented at developers.ashbyhq.com; reviewed 2026-12-25",
+			ReviewDate:      "2026-12-25",
+			FieldsCoverage:  []string{"title", "company", "location", "description", "url", "source_job_id"},
+			Attribution:     "Source: Ashby public API via hiring company board",
+			FetchBudget:     FetchBudget{MaxRequestsPerSecond: 2.0, MaxBurst: 5, DailyLimit: 5000},
+			TimeoutSeconds:  60,
+			RetentionDays:   90,
+			ExpiryDays:      3,
+			Enabled:         true,
+			Type:            "json_api",
+			BaseURL:         "https://api.ashbyhq.com/posting-api/job-board",
+			Boards:          boardsFromEnv("ASHBY_BOARDS", ashbyBoards),
+			IntervalMinutes: 360,
+		},
+		publicFeed("himalayas", "Himalayas Remote Jobs", "https://himalayas.app/jobs/api",
+			"Source: Himalayas (himalayas.app)", "Public jobs API at himalayas.app/api; link back to listing", "himalayas.app"),
+		publicFeed("remoteok", "Remote OK", "https://remoteok.com/api",
+			"Source: Remote OK (remoteok.com)", "API terms in feed: follow link back and mention Remote OK as source", "remoteok.com"),
+		publicFeed("arbeitnow", "Arbeitnow Job Board", "https://www.arbeitnow.com/api/job-board-api",
+			"Source: Arbeitnow (arbeitnow.com)", "Free public job board API at arbeitnow.com/api; link back to listing", "arbeitnow.com"),
+		publicFeed("jobicy", "Jobicy Remote Jobs", "https://jobicy.com/api/v2/remote-jobs?count=100",
+			"Source: Jobicy (jobicy.com)", "API notice in feed: credit Jobicy and send applicants to the original URL", "jobicy.com"),
+		publicFeed("remotive", "Remotive", "https://remotive.com/api/remote-jobs",
+			"Source: Remotive (remotive.com)", "API terms in feed: link back, mention Remotive, at most 4 fetches a day, never gate listings behind sign-up", "remotive.com"),
 		{
 			ID:             "bdjobs-tech",
 			Name:           "BDJobs Tech Category Feed",
@@ -178,6 +351,7 @@ func ListSources() []SourceConfig {
 	for _, s := range sourceRegistry {
 		out = append(out, s)
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
 

@@ -24,7 +24,7 @@ export default function RootNotFound() {
           borderRadius: 'var(--radius-lg)',
           padding: '2.5rem',
           textAlign: 'center',
-          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.4)',
+          boxShadow: 'var(--shadow-md)',
         }}
       >
         <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>404</div>
@@ -36,7 +36,7 @@ export default function RootNotFound() {
             marginBottom: '0.75rem',
           }}
         >
-          Page Not Found
+          Page not found
         </h1>
         <p
           style={{
@@ -60,7 +60,7 @@ export default function RootNotFound() {
             fontWeight: 600,
           }}
         >
-          ← Return to Search
+          Back to jobs
         </Link>
       </div>
     </main>

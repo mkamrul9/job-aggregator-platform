@@ -52,6 +52,8 @@ describe('UserService', () => {
     updateProfile: jest.fn(),
     updateProfileResumeUrl: jest.fn(),
     createExportRequest: jest.fn(),
+    findResumeDraft: jest.fn(),
+    saveResumeDraft: jest.fn(),
     findExportRequestById: jest.fn(),
     updateExportRequest: jest.fn(),
     createDeletionRequest: jest.fn(),
@@ -388,6 +390,21 @@ describe('UserService', () => {
     });
   });
 
+  describe('resume draft', () => {
+    it('accepts an object and refuses other or oversized content', async () => {
+      mockUserRepository.saveResumeDraft.mockResolvedValue({
+        updatedAt: mockDate,
+      });
+      await expect(
+        service.saveResumeDraft('u1', { name: 'A' }),
+      ).resolves.toEqual({ updated_at: mockDate.toISOString() });
+      for (const bad of [null, 'x', [], { a: 'x'.repeat(70_000) }]) {
+        await expect(service.saveResumeDraft('u1', bad)).rejects.toThrow();
+      }
+      expect(mockUserRepository.saveResumeDraft).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('exportUserData', () => {
     it('should create an export request and return complete personal data archive', async () => {
       mockUserRepository.findById.mockResolvedValue(mockUserWithProfile);
@@ -399,8 +416,14 @@ describe('UserService', () => {
         requestedAt: mockDate,
         completedAt: mockDate,
       });
+      mockUserRepository.findResumeDraft.mockResolvedValue({
+        content: { name: 'Farhan' },
+        updatedAt: mockDate,
+      });
 
       const exportResult = await service.exportUserData('firebase-uid-123');
+
+      expect(exportResult.resume_draft).toEqual({ name: 'Farhan' });
 
       expect(exportResult.user_id).toBe('firebase-uid-123');
       expect(exportResult.request_id).toBe('export-req-uuid-1');

@@ -145,7 +145,7 @@ export default function DataControlModal({
               color: 'var(--seekers-text-primary)',
             }}
           >
-            Candidate Privacy & Data Rights
+            Privacy and your data
           </h2>
 
           <button
@@ -167,14 +167,14 @@ export default function DataControlModal({
             lineHeight: 1.5,
           }}
         >
-          Seekers enforces candidate data autonomy. All exports and erasure requests are recorded durably and follow an owned lifecycle.
+          Download what we hold about you, or delete your account.
         </p>
 
         {errorMsg && (
           <div
             style={{
               backgroundColor: 'var(--seekers-danger-dim)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
+              border: '1px solid var(--seekers-danger-border)',
               color: 'var(--seekers-danger)',
               padding: '0.65rem 0.85rem',
               borderRadius: 'var(--radius-sm)',
@@ -204,7 +204,7 @@ export default function DataControlModal({
               marginBottom: '0.35rem',
             }}
           >
-            Export Candidate Personal Archive
+            Download my data
           </h3>
           <p
             style={{
@@ -214,7 +214,7 @@ export default function DataControlModal({
               lineHeight: 1.4,
             }}
           >
-            Request a server-generated JSON archive containing your profile attributes, skills, preferences, and workspace entries conforming to OpenAPI specifications.
+            A JSON file with your profile, skills, preferences, saved jobs and applications.
           </p>
           <button
             type="button"
@@ -223,7 +223,7 @@ export default function DataControlModal({
             disabled={loading}
             style={{ minHeight: '38px', fontSize: '0.8125rem' }}
           >
-            {loading ? 'Generating...' : exportSuccess ? `✓ ${exportSuccess}` : '↓ Export Personal Data (JSON)'}
+            {loading ? 'Generating...' : exportSuccess ? exportSuccess : 'Download my data'}
           </button>
         </div>
 
@@ -231,7 +231,7 @@ export default function DataControlModal({
         <div
           style={{
             backgroundColor: 'var(--seekers-danger-dim)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
+            border: '1px solid var(--seekers-danger-border)',
             borderRadius: 'var(--radius-md)',
             padding: '1rem',
           }}
@@ -244,7 +244,7 @@ export default function DataControlModal({
               marginBottom: '0.35rem',
             }}
           >
-            Request Account & Identity Erasure
+            Delete my account
           </h3>
           <p
             style={{
@@ -254,13 +254,13 @@ export default function DataControlModal({
               lineHeight: 1.4,
             }}
           >
-            In accordance with platform retention rules, requesting deletion registers a durable erasure record with a <strong>30-day grace period</strong>. Full cross-service propagation is scheduled across PostgreSQL, search indexes, and alert pipelines.
+            Your account is switched off right away and deleted after a <strong>30-day grace period</strong>.
           </p>
 
           {deletionResult ? (
             <div
               style={{
-                backgroundColor: '#1c1917',
+                backgroundColor: 'var(--seekers-bg-surface)',
                 border: '1px solid var(--seekers-danger)',
                 borderRadius: 'var(--radius-sm)',
                 padding: '0.75rem',
@@ -270,16 +270,16 @@ export default function DataControlModal({
               }}
             >
               <div style={{ color: 'var(--seekers-danger)', fontWeight: 600, marginBottom: '0.25rem' }}>
-                ✓ Deletion Request Registered (Status: {deletionResult.status})
+                Your account will be deleted
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>
                 Request ID: <code>{deletionResult.request_id}</code>
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>
-                Scheduled Purge Date: {new Date(deletionResult.scheduled_for).toLocaleDateString()}
+                Deletion date: {new Date(deletionResult.scheduled_for).toLocaleDateString()}
               </div>
-              <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: 'var(--seekers-amber-400)' }}>
-                Note: Candidate identity remains deactivated during the 30-day grace period. Final multi-system erasure propagation is governed by Phase 13.
+              <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: 'var(--seekers-brand-strong)' }}>
+                Your account stays switched off until then.
               </div>
             </div>
           ) : (
@@ -288,7 +288,7 @@ export default function DataControlModal({
                 type="text"
                 className="filter-select"
                 style={{ width: '100%', boxSizing: 'border-box', fontSize: '0.75rem' }}
-                placeholder="Optional reason for leaving..."
+                placeholder="Why are you leaving? (optional)"
                 value={deletionReason}
                 onChange={(e) => setDeletionReason(e.target.value)}
                 disabled={loading}

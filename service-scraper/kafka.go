@@ -13,4 +13,3 @@ func InitKafkaWriter(brokerURL, topic string) *kafka.Writer {
 		Balancer: &kafka.LeastBytes{},
 	}
 }
-

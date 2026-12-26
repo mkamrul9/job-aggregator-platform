@@ -34,7 +34,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r service-resume/requirements.txt
-          python -m spacy download en_core_web_sm
 
       - name: Install Ingestion and Notification Dependencies for Journey Qualification
         run: |
@@ -100,12 +99,14 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          python -m spacy download en_core_web_sm
           pip install pytest httpx
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-core
 
       - name: Run Pytest
         working-directory: ./service-resume
-        run: pytest test_main.py
+        env:
+          RESUME_FONT_DIR: /usr/share/fonts/truetype/noto
+        run: pytest
 
   # -------------------------------------------------------------
   # JOB 3: Test the NestJS User Service (Unit & Strict Integration)
@@ -178,7 +179,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r service-resume/requirements.txt
-          python -m spacy download en_core_web_sm
           RESUME_SERVICE_TOKEN=seekers-resume-secret-token python service-resume/grpc_server.py &
           ready=false
           for i in {1..30}; do

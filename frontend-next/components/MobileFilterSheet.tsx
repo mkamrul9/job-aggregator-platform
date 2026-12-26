@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import LocationInput from './LocationInput';
 
 export interface FilterState {
   q: string;
@@ -76,7 +77,7 @@ export default function MobileFilterSheet({
             fontWeight: 700,
             color: 'var(--seekers-text-primary)'
           }}>
-            Filter Listings
+            Filters
           </h2>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -86,7 +87,7 @@ export default function MobileFilterSheet({
               onClick={onReset}
               style={{ fontSize: '0.8125rem', padding: '0.25rem 0.5rem', minHeight: '36px' }}
             >
-              Reset All
+              Clear all
             </button>
             <button
               ref={closeBtnRef}
@@ -107,80 +108,76 @@ export default function MobileFilterSheet({
           {/* Location */}
           <div className="form-group">
             <label className="form-label" htmlFor="m-filter-location">Location</label>
-            <select
+            <LocationInput
               id="m-filter-location"
-              className="select-input"
+              className="input-text"
               value={filters.location}
-              onChange={(e) => onFilterChange({ ...filters, location: e.target.value })}
-            >
-              <option value="">All Locations (South Asia)</option>
-              <option value="Dhaka">Dhaka (Gulshan, Banani, Dhanmondi, Tejgaon)</option>
-              <option value="Chattogram">Chattogram</option>
-              <option value="Remote">Remote Only</option>
-            </select>
+              onCommit={(location) => onFilterChange({ ...filters, location })}
+            />
           </div>
 
           {/* Remote Policy */}
           <div className="form-group">
-            <label className="form-label" htmlFor="m-filter-remote">Remote Eligibility</label>
+            <label className="form-label" htmlFor="m-filter-remote">Workplace</label>
             <select
               id="m-filter-remote"
               className="select-input"
               value={filters.remote}
               onChange={(e) => onFilterChange({ ...filters, remote: e.target.value })}
             >
-              <option value="">Any Work Arrangement</option>
-              <option value="FULLY_REMOTE">Fully Remote</option>
+              <option value="">Any workplace</option>
+              <option value="FULLY_REMOTE">Remote</option>
               <option value="HYBRID">Hybrid</option>
-              <option value="ON_SITE">On-Site</option>
+              <option value="ON_SITE">On-site</option>
             </select>
           </div>
 
           {/* Seniority */}
           <div className="form-group">
-            <label className="form-label" htmlFor="m-filter-seniority">Seniority Level</label>
+            <label className="form-label" htmlFor="m-filter-seniority">Experience level</label>
             <select
               id="m-filter-seniority"
               className="select-input"
               value={filters.seniority}
               onChange={(e) => onFilterChange({ ...filters, seniority: e.target.value })}
             >
-              <option value="">Any Experience Level</option>
-              <option value="ENTRY">Entry Level</option>
-              <option value="MID">Mid Level</option>
-              <option value="SENIOR">Senior Level</option>
-              <option value="LEAD">Lead / Architect</option>
+              <option value="">Any level</option>
+              <option value="ENTRY">Entry level</option>
+              <option value="MID">Mid level</option>
+              <option value="SENIOR">Senior</option>
+              <option value="LEAD">Lead</option>
             </select>
           </div>
 
           {/* Job Type */}
           <div className="form-group">
-            <label className="form-label" htmlFor="m-filter-type">Employment Type</label>
+            <label className="form-label" htmlFor="m-filter-type">Job type</label>
             <select
               id="m-filter-type"
               className="select-input"
               value={filters.jobType}
               onChange={(e) => onFilterChange({ ...filters, jobType: e.target.value })}
             >
-              <option value="">Any Job Type</option>
-              <option value="FULL_TIME">Full Time</option>
+              <option value="">Any job type</option>
+              <option value="FULL_TIME">Full time</option>
               <option value="CONTRACT">Contract</option>
+              <option value="PART_TIME">Part time</option>
               <option value="INTERNSHIP">Internship</option>
             </select>
           </div>
 
           {/* Sort By */}
           <div className="form-group">
-            <label className="form-label" htmlFor="m-filter-sort">Sort Listings By</label>
+            <label className="form-label" htmlFor="m-filter-sort">Sort by</label>
             <select
               id="m-filter-sort"
               className="select-input"
               value={filters.sort}
               onChange={(e) => onFilterChange({ ...filters, sort: e.target.value as 'recent' | 'relevance' | 'salary' })}
             >
-              <option value="recent">Most Recent First</option>
-              <option value="salary">Highest Compensation</option>
-              <option value="relevance">Highest Relevance</option>
+              <option value="recent">Newest first</option>
+              <option value="salary">Highest salary</option>
+              <option value="relevance">Best match</option>
             </select>
           </div>
 
@@ -194,7 +191,7 @@ export default function MobileFilterSheet({
             onClick={onClose}
             style={{ width: '100%', minHeight: '48px', fontSize: '1rem' }}
           >
-            Show {totalFilteredCount} Result{totalFilteredCount !== 1 ? 's' : ''}
+            Show {totalFilteredCount.toLocaleString()} job{totalFilteredCount !== 1 ? 's' : ''}
           </button>
         </div>
 

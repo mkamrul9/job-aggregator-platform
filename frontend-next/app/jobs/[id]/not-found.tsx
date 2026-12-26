@@ -1,3 +1,4 @@
+import { SearchX } from 'lucide-react';
 import React from 'react';
 import Link from 'next/link';
 
@@ -24,15 +25,15 @@ export default function JobNotFound() {
           borderRadius: 'var(--radius-lg)',
           padding: '2.5rem',
           textAlign: 'center',
-          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.4)',
+          boxShadow: 'var(--shadow-md)',
         }}
       >
-        <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🔍</div>
+        <div className="empty-icon"><SearchX size={26} aria-hidden="true" /></div>
         <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--seekers-text-primary)', marginBottom: '0.75rem' }}>
-          Job Listing Not Found
+          Job not found
         </h1>
         <p style={{ color: 'var(--seekers-text-secondary)', fontSize: '0.9375rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-          The job listing you requested does not exist, has expired, or the link is invalid. Explore active technology roles currently open across Bangladesh.
+          This job has closed or the link is wrong. There are many more open jobs to look at.
         </p>
         <Link
           href="/"
@@ -45,7 +46,7 @@ export default function JobNotFound() {
             fontWeight: 600,
           }}
         >
-          ← Return to Job Search
+          Back to jobs
         </Link>
       </div>
     </main>

@@ -20,7 +20,7 @@
       "type": "string",
       "minLength": 2,
       "maxLength": 64,
-      "description": "Identifier of the source connector (e.g., bdjobs, linkedin-bd, prothomalo-jobs)."
+      "description": "Identifier of the source connector (e.g., greenhouse-feed, himalayas, jobicy)."
     },
     "source_job_id": {
       "type": "string",
@@ -69,6 +69,96 @@
     "raw_html": {
       "type": "string",
       "description": "Optional raw HTML snippet retained for debugging parser selector drift."
+    },
+    "published_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Since 1.1.0. Publication time reported by the source."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Since 1.1.0. Application deadline reported by the source."
+    },
+    "remote_eligibility": {
+      "type": "string",
+      "enum": [
+        "FULLY_REMOTE",
+        "HYBRID",
+        "ON_SITE",
+        "UNSPECIFIED"
+      ],
+      "description": "Since 1.1.0. Workplace arrangement classification."
+    },
+    "job_type": {
+      "type": "string",
+      "enum": [
+        "FULL_TIME",
+        "PART_TIME",
+        "CONTRACT",
+        "INTERNSHIP",
+        "UNSPECIFIED"
+      ],
+      "description": "Since 1.1.0. Employment type classification."
+    },
+    "seniority": {
+      "type": "string",
+      "enum": [
+        "ENTRY",
+        "MID",
+        "SENIOR",
+        "LEAD",
+        "EXECUTIVE",
+        "UNSPECIFIED"
+      ],
+      "description": "Since 1.1.0. Experience level classification."
+    },
+    "skills": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "description": "Since 1.1.0. Skills recognised in the listing text (vocabulary: contracts/skills.json)."
+    },
+    "salary": {
+      "type": "object",
+      "required": [
+        "currency",
+        "period"
+      ],
+      "properties": {
+        "currency": {
+          "type": "string",
+          "enum": [
+            "BDT",
+            "USD"
+          ],
+          "description": "ISO currency code."
+        },
+        "min": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Minimum reported compensation amount."
+        },
+        "max": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Maximum reported compensation amount."
+        },
+        "period": {
+          "type": "string",
+          "enum": [
+            "MONTHLY",
+            "YEARLY"
+          ],
+          "description": "Pay frequency interval."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Since 1.1.0. Reported pay, present only when currency and period are supported."
     }
   },
   "additionalProperties": false

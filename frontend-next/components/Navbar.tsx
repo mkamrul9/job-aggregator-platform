@@ -1,10 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
+import {
+  Bell, Bookmark, ChevronDown, ClipboardList, FileText, FlaskConical, Menu, MessageSquare, Search, ShieldCheck, Sparkles, UserRound, X,
+} from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 
 export type ActiveTab =
   | 'discover'
+  | 'resume'
   | 'recommendations'
   | 'saved'
   | 'applications'
@@ -46,41 +50,25 @@ export default function Navbar({
     setUserDropdownOpen(false);
   };
 
+  const tabs = [
+    { id: 'discover', label: 'Jobs', short: 'Jobs', Icon: Search, count: 0 },
+    { id: 'resume', label: 'Resume tools', short: 'Resume', Icon: FileText, count: 0 },
+    { id: 'recommendations', label: 'For you', short: 'For you', Icon: Sparkles, count: recommendationsCount || 0 },
+    { id: 'saved', label: 'Saved', short: 'Saved', Icon: Bookmark, count: savedCount },
+    { id: 'applications', label: 'Applications', short: 'Applied', Icon: ClipboardList, count: applicationsCount },
+    { id: 'alerts', label: 'Alerts', short: 'Alerts', Icon: Bell, count: alertsCount },
+  ] as const;
+
   const displayName = profile?.name || user?.displayName || user?.email || (isDemo ? 'Farhan Ahmed' : null);
 
   return (
     <>
-      {/* Top Demo Ribbon */}
-      <div className="demo-ribbon">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <span className="demo-tag">
-            <span>✦</span> South Asia Tech Platform
-          </span>
-          <span style={{ color: 'var(--seekers-text-muted)' }}>|</span>
-          <span style={{ fontSize: '0.75rem' }}>
-            {status === 'READY'
-              ? 'Live Firebase Identity & Persistent PostgreSQL Profile'
-              : isDemo
-                ? 'Portfolio Demo Mode (Synthetic Candidate Persona)'
-                : 'Dhaka & Regional Software Engineering Roles'}
-          </span>
+      {isDemo && (
+        <div className="demo-ribbon">
+          <span>Demo mode: you are signed in as a made-up candidate.</span>
+          <button type="button" className="btn-ghost" onClick={onOpenDemoInfo}>About the demo</button>
         </div>
-
-        <button
-          type="button"
-          onClick={onOpenDemoInfo}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'var(--seekers-amber-400)',
-            textDecoration: 'underline',
-            cursor: 'pointer',
-            fontSize: '0.75rem',
-          }}
-        >
-          View Scope & Provenance ↗
-        </button>
-      </div>
+      )}
 
       {/* Main Navbar */}
       <header className="site-nav">
@@ -88,86 +76,23 @@ export default function Navbar({
           <div className="nav-content">
             {/* Brand */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-              <div
-                className="brand-link"
-                style={{ cursor: 'pointer' }}
-                onClick={() => handleTabClick('discover')}
-                role="button"
-                tabIndex={0}
-              >
-                <div className="brand-mark">S</div>
-                <div className="brand-text">
-                  seek<span>ers</span>
-                </div>
-              </div>
+              <button type="button" className="brand-link" onClick={() => handleTabClick('discover')} aria-label="Seekers, go to jobs">
+                <span className="brand-mark" aria-hidden="true"><Search size={16} strokeWidth={3} /></span>
+                <span className="brand-text">Seekers</span>
+              </button>
 
               {/* Desktop Workspace Tabs */}
               <nav
                 className="workspace-tabs"
-                style={{ display: 'flex' }}
                 aria-label="Candidate Navigation"
               >
-                <button
-                  type="button"
-                  className={`tab-item ${activeTab === 'discover' ? 'active' : ''}`}
-                  onClick={() => handleTabClick('discover')}
-                  id="nav-tab-discover"
-                >
-                  Discover Roles
-                </button>
-
-                <button
-                  type="button"
-                  className={`tab-item ${activeTab === 'recommendations' ? 'active' : ''}`}
-                  onClick={() => handleTabClick('recommendations')}
-                  id="nav-tab-recommendations"
-                >
-                  Recommendations
-                  {recommendationsCount !== undefined && recommendationsCount > 0 && (
-                    <span className="tab-count">{recommendationsCount}</span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  className={`tab-item ${activeTab === 'saved' ? 'active' : ''}`}
-                  onClick={() => handleTabClick('saved')}
-                  id="nav-tab-saved"
-                >
-                  Saved Roles
-                  {savedCount > 0 && <span className="tab-count">{savedCount}</span>}
-                </button>
-
-                <button
-                  type="button"
-                  className={`tab-item ${activeTab === 'applications' ? 'active' : ''}`}
-                  onClick={() => handleTabClick('applications')}
-                  id="nav-tab-applications"
-                >
-                  Applications
-                  {applicationsCount > 0 && (
-                    <span className="tab-count">{applicationsCount}</span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  className={`tab-item ${activeTab === 'alerts' ? 'active' : ''}`}
-                  onClick={() => handleTabClick('alerts')}
-                  id="nav-tab-alerts"
-                >
-                  Alerts
-                  {alertsCount > 0 && <span className="tab-count">{alertsCount}</span>}
-                </button>
-
-                <button
-                  type="button"
-                  className={`tab-item ${activeTab === 'profile' ? 'active' : ''}`}
-                  onClick={() => handleTabClick('profile')}
-                  id="nav-tab-profile"
-                >
-                  Profile & Skills
-                </button>
+                {tabs.map(({ id, label, count }) => (
+                  <button key={id} type="button" id={`nav-tab-${id}`} className={`tab-item ${activeTab === id ? 'active' : ''}`}
+                    aria-current={activeTab === id ? 'page' : undefined} onClick={() => handleTabClick(id)}>
+                    {label}
+                    {count > 0 && <span className="tab-count">{count}</span>}
+                  </button>
+                ))}
               </nav>
             </div>
 
@@ -175,13 +100,11 @@ export default function Navbar({
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', position: 'relative' }}>
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-ghost nav-feedback"
                 onClick={onOpenFeedback}
-                style={{ fontSize: '0.8125rem' }}
                 id="nav-report-btn"
-                title="Report a listing issue or platform feedback"
               >
-                ⚑ Report
+                Feedback
               </button>
 
               {/* Auth / Sync Status indicators */}
@@ -193,13 +116,13 @@ export default function Navbar({
                     gap: '0.4rem',
                     padding: '0.35rem 0.65rem',
                     borderRadius: 'var(--radius-sm)',
-                    backgroundColor: 'var(--seekers-teal-dim)',
-                    color: 'var(--seekers-teal-400)',
+                    backgroundColor: 'var(--seekers-success-dim)',
+                    color: 'var(--seekers-success)',
                     fontSize: '0.75rem',
                   }}
                 >
                   <span className="live-pulse" style={{ width: '6px', height: '6px' }} />
-                  <span>Syncing DB...</span>
+                  <span>Signing in...</span>
                 </div>
               )}
 
@@ -215,13 +138,13 @@ export default function Navbar({
                     borderRadius: 'var(--radius-sm)',
                     backgroundColor: 'var(--seekers-danger-dim)',
                     color: 'var(--seekers-danger)',
-                    border: '1px solid rgba(239, 68, 68, 0.3)',
+                    border: '1px solid var(--seekers-danger-border)',
                     fontSize: '0.75rem',
                     cursor: 'pointer',
                   }}
-                  title="PostgreSQL sync failed. Click to retry."
+                  title="Try loading your account again"
                 >
-                  <span>⚠ Sync Failed (Retry)</span>
+                  <span>Account did not load. Try again</span>
                 </button>
               )}
 
@@ -236,20 +159,20 @@ export default function Navbar({
                       minHeight: '38px',
                       padding: '0.35rem 0.85rem',
                       fontSize: '0.8125rem',
-                      borderColor: isDemo ? 'var(--seekers-amber-border)' : undefined,
+                      borderColor: isDemo ? 'var(--seekers-brand-border)' : undefined,
                     }}
                     id="candidate-account-btn"
                   >
-                    <span>{isDemo ? '🧪' : '👤'}</span>
+                    {isDemo ? <FlaskConical size={16} aria-hidden /> : <UserRound size={16} aria-hidden />}
                     <span style={{ maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {displayName}
                     </span>
                     {user?.emailVerified && (
-                      <span style={{ color: 'var(--seekers-teal-400)', fontSize: '0.75rem' }} title="Verified Candidate">
+                      <span style={{ color: 'var(--seekers-success)', fontSize: '0.75rem' }} title="Verified Candidate">
                         ✓
                       </span>
                     )}
-                    <span style={{ fontSize: '0.7rem' }}>▼</span>
+                    <ChevronDown size={14} aria-hidden />
                   </button>
 
                   {/* Account Dropdown */}
@@ -321,7 +244,7 @@ export default function Navbar({
                             width: '100%',
                             justifyContent: 'flex-start',
                             fontSize: '0.8125rem',
-                            color: 'var(--seekers-amber-400)',
+                            color: 'var(--seekers-brand-strong)',
                           }}
                         >
                           Exit Demo Mode
@@ -355,28 +278,30 @@ export default function Navbar({
                   style={{ minHeight: '38px', padding: '0.35rem 0.85rem', fontSize: '0.8125rem' }}
                   id="nav-signin-btn"
                 >
-                  Sign In
+                  Sign in
                 </button>
               )}
 
-              {/* Mobile Hamburger Button (<768px) */}
+              {/* Menu button when the tabs do not fit */}
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-ghost mobile-nav-toggle"
+                aria-expanded={mobileMenuOpen}
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 style={{ width: '40px', height: '40px', minHeight: '40px', padding: 0 }}
                 id="mobile-nav-toggle"
                 aria-label="Toggle navigation menu"
               >
-                {mobileMenuOpen ? '✕' : '☰'}
+                {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Mobile Dropdown Menu (<768px) */}
+        {/* Menu when the tabs do not fit */}
         {mobileMenuOpen && (
           <div
+            className="mobile-nav-menu"
             style={{
               backgroundColor: 'var(--seekers-bg-elevated)',
               borderTop: '1px solid var(--seekers-border-subtle)',
@@ -386,74 +311,32 @@ export default function Navbar({
               gap: '0.4rem',
             }}
           >
-            <button
-              type="button"
-              className={`tab-item ${activeTab === 'discover' ? 'active' : ''}`}
-              onClick={() => handleTabClick('discover')}
-              style={{ width: '100%', justifyContent: 'flex-start', minHeight: '44px' }}
-            >
-              🔍 Discover Roles
+            {[...tabs, { id: 'profile', label: 'Profile and skills', Icon: UserRound, count: 0 } as const].map(({ id, label, Icon, count }) => (
+              <button key={id} type="button" className={`menu-item ${activeTab === id ? 'active' : ''}`} onClick={() => handleTabClick(id)}>
+                <Icon size={18} aria-hidden /> {label}
+                {count > 0 && <span className="tab-count">{count}</span>}
+              </button>
+            ))}
+            <button type="button" className="menu-item" onClick={() => { onOpenDataControl(); setMobileMenuOpen(false); }}>
+              <ShieldCheck size={18} aria-hidden /> Privacy and your data
             </button>
-
-            <button
-              type="button"
-              className={`tab-item ${activeTab === 'recommendations' ? 'active' : ''}`}
-              onClick={() => handleTabClick('recommendations')}
-              style={{ width: '100%', justifyContent: 'flex-start', minHeight: '44px' }}
-            >
-              🎯 Recommendations {recommendationsCount !== undefined && recommendationsCount > 0 ? `(${recommendationsCount})` : ''}
-            </button>
-
-            <button
-              type="button"
-              className={`tab-item ${activeTab === 'saved' ? 'active' : ''}`}
-              onClick={() => handleTabClick('saved')}
-              style={{ width: '100%', justifyContent: 'flex-start', minHeight: '44px' }}
-            >
-              ★ Saved Roles ({savedCount})
-            </button>
-
-            <button
-              type="button"
-              className={`tab-item ${activeTab === 'applications' ? 'active' : ''}`}
-              onClick={() => handleTabClick('applications')}
-              style={{ width: '100%', justifyContent: 'flex-start', minHeight: '44px' }}
-            >
-              📋 Applications Tracker ({applicationsCount})
-            </button>
-
-            <button
-              type="button"
-              className={`tab-item ${activeTab === 'alerts' ? 'active' : ''}`}
-              onClick={() => handleTabClick('alerts')}
-              style={{ width: '100%', justifyContent: 'flex-start', minHeight: '44px' }}
-            >
-              🔔 Job Alerts ({alertsCount})
-            </button>
-
-            <button
-              type="button"
-              className={`tab-item ${activeTab === 'profile' ? 'active' : ''}`}
-              onClick={() => handleTabClick('profile')}
-              style={{ width: '100%', justifyContent: 'flex-start', minHeight: '44px' }}
-            >
-              👤 Candidate Profile & Skills
-            </button>
-
-            <button
-              type="button"
-              className="tab-item"
-              onClick={() => {
-                onOpenDataControl();
-                setMobileMenuOpen(false);
-              }}
-              style={{ width: '100%', justifyContent: 'flex-start', minHeight: '44px' }}
-            >
-              🔒 Privacy & Data Rights
+            <button type="button" className="menu-item" onClick={() => { onOpenFeedback(); setMobileMenuOpen(false); }}>
+              <MessageSquare size={18} aria-hidden /> Send feedback
             </button>
           </div>
         )}
       </header>
+
+      {/* Phones: the main places stay within reach of a thumb */}
+      <nav className="bottom-nav" aria-label="Main">
+        {tabs.slice(0, 5).map(({ id, short, Icon }) => (
+          <button key={id} type="button" className={activeTab === id ? 'active' : ''} aria-current={activeTab === id ? 'page' : undefined}
+            onClick={() => handleTabClick(id)}>
+            <Icon size={20} aria-hidden />
+            {short}
+          </button>
+        ))}
+      </nav>
     </>
   );
 }

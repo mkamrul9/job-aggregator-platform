@@ -86,6 +86,8 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-staging_secure_password_p14}@user-postgres:5432/${POSTGRES_DB:-job_aggregator_users}?schema=public
       - RESUME_GRPC_URL=resume-grpc:50051
       - OBJECT_STORAGE_DIR=/app/data/storage
+      - INGESTION_SERVICE_URL=http://ingestion-service:5000
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-staging_internal_key_p14}
       - JWT_SECRET=${JWT_SECRET:-staging_jwt_secret_p14_do_not_use_in_prod}
     volumes:
       - ./shared-protos:/shared-protos:ro
@@ -192,6 +194,8 @@ services:
     environment:
       - NODE_ENV=production
       - KAFKA_BROKER=kafka:9092
+      - USER_SERVICE_URL=http://user-service:3000
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-staging_internal_key_p14}
       - NOTIFICATION_MODE=CAPTURE
       - SOCKET_CORS_ORIGIN=http://localhost:4200,http://localhost:3003
       - NOTIFICATIONS_STORE_PATH=/app/data/notifications_store.json

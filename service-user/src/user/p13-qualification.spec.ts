@@ -72,6 +72,7 @@ describe('P13 Production Qualification: Security, Privacy & Accessibility', () =
     trackedApplication: { findMany: jest.fn(), count: jest.fn() },
     supportReport: { findMany: jest.fn(), count: jest.fn() },
     alertSubscription: { findMany: jest.fn(), count: jest.fn() },
+    resumeDraft: { findUnique: jest.fn() },
     recommendationFeedback: { findMany: jest.fn() },
   };
 
@@ -114,7 +115,7 @@ describe('P13 Production Qualification: Security, Privacy & Accessibility', () =
     it('schedules an account erasure request with 30-day grace period', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(mockCandidateA);
       mockPrisma.accountDeletionRequest.findFirst.mockResolvedValue(null);
-      const scheduledDate = new Date(mockNow.getTime() + 30 * 86400000);
+      const scheduledDate = new Date(Date.now() + 30 * 86400000);
       mockPrisma.accountDeletionRequest.create.mockResolvedValue({
         id: 'del_req_01',
         userId: candidateAId,

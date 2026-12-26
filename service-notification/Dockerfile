@@ -8,6 +8,8 @@ RUN npm ci --omit=dev
 
 COPY . .
 
+# New volumes take their owner from this folder
+RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node
 
 EXPOSE 4000

@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
@@ -6,6 +7,8 @@ import {
   safeJsonLd,
   fetchJobDetail,
 } from '@/lib/job-detail-helper';
+import { formatSalary, readable } from '@/lib/format';
+import { sourceInfo } from '@/lib/sources';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,16 +87,16 @@ export default async function JobDetailPage(
             border: '1px solid var(--seekers-border-subtle)',
           }}
         >
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>⚠️</div>
+          <div className="empty-icon"><TriangleAlert size={26} aria-hidden="true" /></div>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--seekers-text-primary)', marginBottom: '0.75rem' }}>
-            Job Catalog Service Unavailable
+            This job cannot be loaded right now
           </h1>
           <p style={{ color: 'var(--seekers-text-secondary)', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-            We encountered a temporary issue contacting the job discovery service. The listing has not been marked as missing. Please retry in a few moments.
+            Please try again in a moment.
           </p>
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
             <Link href="/" className="btn-secondary" style={{ textDecoration: 'none' }}>
-              ← Return to Search
+              Back to jobs
             </Link>
             <a href={`/jobs/${id}`} className="btn-primary" style={{ textDecoration: 'none' }}>
               Retry
@@ -123,8 +126,7 @@ export default async function JobDetailPage(
       job.location.toLowerCase().includes('dhaka') ||
       job.location.toLowerCase().includes('chittagong') ||
       job.location.toLowerCase().includes('sylhet') ||
-      job.location.toLowerCase().includes('bangladesh') ||
-      job.location.toLowerCase().includes('bd');
+      job.location.toLowerCase().includes('bangladesh');
 
     jsonLd = {
       '@context': 'https://schema.org',
@@ -166,10 +168,10 @@ export default async function JobDetailPage(
   }
 
   const remoteText = {
-    FULLY_REMOTE: 'Fully Remote',
-    HYBRID: 'Hybrid Work',
+    FULLY_REMOTE: 'Remote',
+    HYBRID: 'Hybrid',
     ON_SITE: 'On-Site',
-    UNSPECIFIED: 'Flexible Work',
+    UNSPECIFIED: 'Workplace not stated',
   }[job.remote_eligibility];
 
   return (
@@ -199,7 +201,7 @@ export default async function JobDetailPage(
               backgroundColor: 'var(--seekers-bg-surface)',
             }}
           >
-            ← Back to Job Search
+            Back to jobs
           </Link>
 
           <span style={{ fontSize: '0.8125rem', color: 'var(--seekers-text-muted)' }}>
@@ -213,8 +215,8 @@ export default async function JobDetailPage(
             style={{
               padding: '0.875rem 1.25rem',
               marginBottom: '1.5rem',
-              backgroundColor: 'rgba(59, 130, 246, 0.1)',
-              border: '1px solid rgba(59, 130, 246, 0.3)',
+              backgroundColor: 'var(--seekers-info-dim)',
+              border: '1px solid var(--seekers-brand-border)',
               borderRadius: 'var(--radius-md)',
               color: 'var(--seekers-text-primary)',
               fontSize: '0.875rem',
@@ -223,9 +225,9 @@ export default async function JobDetailPage(
               gap: '0.75rem',
             }}
           >
-            <span style={{ fontSize: '1.25rem' }}>🧪</span>
+
             <div>
-              <strong>Synthetic Demo Listing:</strong> This vacancy is a simulated listing for developer demonstration and testing. It does not represent an actual hiring commitment.
+              This is a sample job, not a real one.
             </div>
           </div>
         )}
@@ -236,14 +238,14 @@ export default async function JobDetailPage(
             style={{
               padding: '1rem',
               marginBottom: '1.5rem',
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
+              backgroundColor: 'var(--seekers-danger-dim)',
+              border: '1px solid var(--seekers-danger-border)',
               borderRadius: 'var(--radius-md)',
               color: 'var(--seekers-danger)',
               fontSize: '0.875rem',
             }}
           >
-            ⚠️ <strong>Listing Expired:</strong> This job vacancy has expired or reached its application deadline. Outbound application redirection is inactive.
+            This job has closed.
           </div>
         )}
 
@@ -253,36 +255,36 @@ export default async function JobDetailPage(
             style={{
               padding: '1rem',
               marginBottom: '1.5rem',
-              backgroundColor: 'rgba(245, 158, 11, 0.1)',
-              border: '1px solid rgba(245, 158, 11, 0.3)',
+              backgroundColor: 'var(--seekers-warning-dim)',
+              border: '1px solid var(--seekers-warning-border)',
               borderRadius: 'var(--radius-md)',
-              color: 'var(--seekers-amber-400)',
+              color: 'var(--seekers-brand-strong)',
               fontSize: '0.875rem',
             }}
           >
-            ⚠️ <strong>Listing Under Review:</strong> This listing has been flagged for moderation review. Outbound application links are temporarily suspended.
+            We are checking this listing, so you cannot apply from here right now.
           </div>
         )}
 
         {/* Main Job Card Container */}
         <div
           style={{
-            backgroundColor: 'var(--seekers-bg-surface)',
+            backgroundColor: 'var(--seekers-bg-elevated)',
             border: '1px solid var(--seekers-border-subtle)',
             borderRadius: 'var(--radius-lg)',
-            padding: '2rem',
-            boxShadow: '0 8px 30px rgba(0, 0, 0, 0.3)',
+            padding: 'clamp(1.1rem, 4vw, 2rem)',
+            boxShadow: 'var(--shadow-sm)',
           }}
         >
           {/* Header section */}
           <div style={{ borderBottom: '1px solid var(--seekers-border-subtle)', paddingBottom: '1.5rem', marginBottom: '1.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
               <span className={`badge ${isExpired ? 'badge-danger' : isFlagged ? 'badge-warning' : 'badge-success'}`}>
-                {isExpired ? 'EXPIRED' : job.status} LISTING
+                {isExpired ? 'Closed' : isFlagged ? 'Under review' : 'Open'}
               </span>
               <span className="badge badge-accent">{remoteText}</span>
-              <span className="badge badge-outline">{job.seniority} LEVEL</span>
-              <span className="badge badge-outline">{job.job_type.replace('_', ' ')}</span>
+              {job.seniority !== 'UNSPECIFIED' && <span className="badge badge-outline">{readable(job.seniority)}</span>}
+              {job.job_type !== 'UNSPECIFIED' && <span className="badge badge-outline">{readable(job.job_type)}</span>}
             </div>
 
             <h1 style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--seekers-text-primary)', marginBottom: '0.5rem' }}>
@@ -290,17 +292,15 @@ export default async function JobDetailPage(
             </h1>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', color: 'var(--seekers-text-secondary)', fontSize: '0.9375rem' }}>
-              <span style={{ fontWeight: 600, color: 'var(--seekers-accent)' }}>{job.company}</span>
-              <span>📍 {job.location}</span>
+              <span style={{ fontWeight: 600, color: 'var(--seekers-text-primary)' }}>{job.company}</span>
+              <span>{job.location}</span>
               {job.salary && (
                 <span style={{ fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-                  💰 {job.salary.currency === 'USD' ? '$' : '৳'}
-                  {job.salary.min ? job.salary.min.toLocaleString() : ''}
-                  {job.salary.max ? ` - ${job.salary.max.toLocaleString()}` : ''} / {job.salary.period.toLowerCase()}
+                  {formatSalary(job.salary)}
                 </span>
               )}
               <span style={{ fontSize: '0.8125rem', color: 'var(--seekers-text-muted)' }}>
-                Source: {job.source}
+                From {sourceInfo(job.source).url ? <a href={sourceInfo(job.source).url} rel="noopener">{sourceInfo(job.source).name}</a> : sourceInfo(job.source).name}
               </span>
             </div>
           </div>
@@ -342,7 +342,7 @@ export default async function JobDetailPage(
                     fontWeight: 600,
                   }}
                 >
-                  Apply on Source ↗
+                  Apply now
                 </a>
               )}
 
@@ -351,20 +351,20 @@ export default async function JobDetailPage(
                 className="btn-secondary"
                 style={{ textDecoration: 'none' }}
               >
-                Browse Other Roles
+                Browse other jobs
               </Link>
             </div>
 
             <p style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)', lineHeight: 1.5, margin: 0 }}>
-              <strong>Notice:</strong> Seekers is an aggregator and is not affiliated with {job.company}. Clicking &quot;Apply on Source&quot; validates safety and redirects to the official listing at <span style={{ fontFamily: 'var(--font-mono)' }}>{job.source}</span>. An outbound click is not a completed job application.
+              You apply on the original site, found through {sourceInfo(job.source).name}. Seekers is not connected with the employer.
             </p>
           </div>
 
           {/* Skills Required */}
           {job.skills && job.skills.length > 0 && (
             <div style={{ marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--seekers-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.75rem' }}>
-                Required & Relevant Skills
+              <h2 style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--seekers-text-muted)', marginBottom: '0.75rem' }}>
+                Skills
               </h2>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                 {job.skills.map((skill, idx) => (
@@ -379,7 +379,7 @@ export default async function JobDetailPage(
           {/* Description Body */}
           <div style={{ marginBottom: '2rem' }}>
             <h2 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--seekers-text-primary)', marginBottom: '0.75rem' }}>
-              Role Overview & Description
+              About the job
             </h2>
             <div
               style={{

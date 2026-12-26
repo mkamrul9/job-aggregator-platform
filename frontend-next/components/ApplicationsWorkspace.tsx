@@ -1,8 +1,9 @@
 'use client';
 
+import { ClipboardList } from 'lucide-react';
 import React, { useState } from 'react';
 import { TrackedApplication, JobDetail, JobSummary } from '../lib/mock-data';
-import { formatSalary, formatTimeAgo } from './JobCard';
+import { formatSalary, formatTimeAgo, readable } from '@/lib/format';
 
 interface ApplicationsWorkspaceProps {
   applications: TrackedApplication[];
@@ -41,7 +42,7 @@ export default function ApplicationsWorkspace({
 
   const statusColors = {
     APPLIED: 'badge-seniority',
-    INTERVIEWING: 'badge-amber',
+    INTERVIEWING: 'badge-accent',
     OFFERED: 'badge-success',
     REJECTED: 'badge-danger',
     WITHDRAWN: 'badge-onsite',
@@ -79,10 +80,10 @@ export default function ApplicationsWorkspace({
             fontWeight: 700,
             color: 'var(--seekers-text-primary)'
           }}>
-            Application Tracker
+            Applications
           </h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)', marginTop: '0.2rem' }}>
-            Privately manage your job application pipeline and interview stages.
+            Keep track of where you applied and how it is going.
           </p>
         </div>
 
@@ -92,7 +93,7 @@ export default function ApplicationsWorkspace({
             <button
               key={st}
               type="button"
-              className={`btn-ghost ${filterStatus === st ? 'badge-amber' : ''}`}
+              className={`btn-ghost ${filterStatus === st ? 'badge-accent' : ''}`}
               onClick={() => setFilterStatus(st)}
               style={{
                 fontSize: '0.75rem',
@@ -101,7 +102,7 @@ export default function ApplicationsWorkspace({
                 borderRadius: 'var(--radius-sm)'
               }}
             >
-              {st} {st !== 'ALL' && `(${applications.filter(a => a.status === st).length})`}
+              {readable(st)} {st !== 'ALL' && applications.filter(a => a.status === st).length}
             </button>
           ))}
         </div>
@@ -109,7 +110,7 @@ export default function ApplicationsWorkspace({
 
       {/* Notice Banner */}
       <div style={{
-        backgroundColor: '#111827',
+        backgroundColor: 'var(--seekers-bg-surface)',
         border: '1px solid var(--seekers-border-subtle)',
         borderRadius: 'var(--radius-md)',
         padding: '0.75rem 1rem',
@@ -120,16 +121,16 @@ export default function ApplicationsWorkspace({
         fontSize: '0.8125rem',
         color: 'var(--seekers-text-secondary)'
       }}>
-        <span style={{ color: 'var(--seekers-amber-400)', fontSize: '1rem' }}>ℹ</span>
+        <span style={{ color: 'var(--seekers-brand-strong)', fontSize: '1rem' }}>ℹ</span>
         <span>
-          <strong>Private Tracker:</strong> Statuses and interview notes are saved in your local candidate workspace. Seekers does not auto-update or sync private application outcomes with external job boards.
+          Only you can see this. Employers do not update it, so change the status yourself when you hear back.
         </span>
       </div>
 
       {/* Empty State */}
       {filtered.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-icon">📋</div>
+          <div className="empty-icon"><ClipboardList size={26} aria-hidden="true" /></div>
           <div className="empty-title">
             {filterStatus === 'ALL' ? 'No tracked applications yet' : `No applications in '${filterStatus}' status`}
           </div>
@@ -141,7 +142,7 @@ export default function ApplicationsWorkspace({
             className="btn-primary"
             onClick={onBrowseJobs}
           >
-            Browse Available Roles
+            Browse jobs
           </button>
         </div>
       ) : (
@@ -168,37 +169,17 @@ export default function ApplicationsWorkspace({
                     }}
                     onClick={() => onSelectJob(app.job_summary as JobDetail)}
                   >
-                    {app.job_summary.title} ↗
+                    {app.job_summary.title}
                   </h3>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem', color: 'var(--seekers-text-secondary)', fontSize: '0.875rem' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--seekers-text-primary)' }}>{app.job_summary.company}</span>
-                    <span>•</span>
-                    <span>{app.job_summary.location}</span>
-                    <span>•</span>
-                    <span style={{ color: 'var(--seekers-amber-400)', fontWeight: 600 }}>{formatSalary(app.job_summary.salary)}</span>
-                  </div>
+                  <p style={{ marginTop: '0.25rem', color: 'var(--seekers-text-secondary)', fontSize: '0.875rem' }}>
+                    <strong style={{ color: 'var(--seekers-text-primary)', fontWeight: 600 }}>{app.job_summary.company}</strong>
+                    {[app.job_summary.location, app.job_summary.salary && formatSalary(app.job_summary.salary)].filter(Boolean).map((fact) => ` · ${fact}`)}
+                  </p>
                 </div>
 
                 {/* Status Dropdown & Version Badge */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  {app.version !== undefined && (
-                    <span
-                      style={{
-                        fontSize: '0.7rem',
-                        fontWeight: 600,
-                        color: 'var(--seekers-text-muted)',
-                        backgroundColor: 'var(--seekers-bg-surface)',
-                        padding: '0.2rem 0.4rem',
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1px solid var(--seekers-border-subtle)',
-                      }}
-                      title="Optimistic concurrency record version"
-                    >
-                      v{app.version}
-                    </span>
-                  )}
-
                   <select
                     className={`select-input ${statusColors[app.status]}`}
                     value={app.status}
@@ -232,7 +213,7 @@ export default function ApplicationsWorkspace({
                     title="Remove from tracker"
                     aria-label="Remove application"
                   >
-                    ✕
+                    Remove
                   </button>
                 </div>
               </div>
@@ -247,8 +228,8 @@ export default function ApplicationsWorkspace({
                 padding: '0.75rem'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--seekers-text-muted)', textTransform: 'uppercase' }}>
-                    Candidate Interview Notes & Milestones
+                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--seekers-text-muted)' }}>
+                    Your notes
                   </span>
                   {editingId !== app.id && (
                     <button
@@ -257,7 +238,7 @@ export default function ApplicationsWorkspace({
                       onClick={() => startEditNotes(app)}
                       style={{ fontSize: '0.75rem', minHeight: '26px', padding: '0.15rem 0.4rem' }}
                     >
-                      ✎ Edit Notes
+                      Edit notes
                     </button>
                   )}
                 </div>
@@ -269,7 +250,7 @@ export default function ApplicationsWorkspace({
                       rows={3}
                       value={tempNotes}
                       onChange={(e) => setTempNotes(e.target.value)}
-                      placeholder="e.g. Completed initial recruiter screen; technical round on Thursday..."
+                      placeholder="For example: first call done, technical interview on Thursday"
                       style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}
                     />
                     <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
@@ -287,7 +268,7 @@ export default function ApplicationsWorkspace({
                         onClick={() => saveNotes(app)}
                         style={{ minHeight: '32px', fontSize: '0.8125rem' }}
                       >
-                        Save Notes
+                        Save notes
                       </button>
                     </div>
                   </div>
@@ -306,7 +287,7 @@ export default function ApplicationsWorkspace({
                       onClick={() => toggleHistory(app.id)}
                       style={{ fontSize: '0.75rem', padding: '0.1rem 0.4rem', minHeight: '24px' }}
                     >
-                      {expandedHistoryId === app.id ? 'Hide History ▲' : `Stage History (${app.history.length}) ▼`}
+                      {expandedHistoryId === app.id ? 'Hide history' : `History (${app.history.length})`}
                     </button>
                   )}
                   <span>Updated: {formatTimeAgo(app.updated_at)}</span>
@@ -324,8 +305,8 @@ export default function ApplicationsWorkspace({
                       gap: '0.35rem',
                     }}
                   >
-                    <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--seekers-text-secondary)', textTransform: 'uppercase' }}>
-                      Lifecycle Stage Transitions
+                    <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--seekers-text-secondary)' }}>
+                      History
                     </span>
                     {app.history.map((entry, idx) => (
                       <div

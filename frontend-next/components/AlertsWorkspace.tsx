@@ -1,6 +1,8 @@
 'use client';
 
+import { Bell } from 'lucide-react';
 import React, { useState } from 'react';
+import LocationInput from './LocationInput';
 import { AlertSubscription } from '../lib/mock-data';
 
 interface AlertsWorkspaceProps {
@@ -18,7 +20,7 @@ export default function AlertsWorkspace({
 }: AlertsWorkspaceProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [location, setLocation] = useState('Dhaka');
+  const [location, setLocation] = useState('');
   const [frequency, setFrequency] = useState<'IMMEDIATE' | 'DAILY' | 'WEEKLY'>('DAILY');
   const [formError, setFormError] = useState('');
 
@@ -57,10 +59,10 @@ export default function AlertsWorkspace({
             fontWeight: 700,
             color: 'var(--seekers-text-primary)'
           }}>
-            Job Alert Subscriptions
+            Job alerts
           </h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)', marginTop: '0.2rem' }}>
-            Receive notifications when new matching engineering roles are crawled.
+            Get an email when new jobs match your search.
           </p>
         </div>
 
@@ -70,13 +72,13 @@ export default function AlertsWorkspace({
           onClick={() => setIsModalOpen(true)}
           id="create-alert-btn"
         >
-          + Create New Alert
+          New alert
         </button>
       </div>
 
       {/* Synthetic Notice */}
       <div style={{
-        backgroundColor: '#111827',
+        backgroundColor: 'var(--seekers-bg-surface)',
         border: '1px solid var(--seekers-border-subtle)',
         borderRadius: 'var(--radius-md)',
         padding: '0.75rem 1rem',
@@ -87,26 +89,26 @@ export default function AlertsWorkspace({
         fontSize: '0.8125rem',
         color: 'var(--seekers-text-secondary)'
       }}>
-        <span style={{ color: 'var(--seekers-amber-400)', fontSize: '1rem' }}>🔔</span>
+        <Bell size={18} color="var(--seekers-brand)" aria-hidden="true" />
         <span>
-          <strong>Preference-Aware Job Alerts:</strong> Alert subscriptions persist durably and dispatch preference-matched engineering opportunities via the P11 notification delivery service with one-click unsubscribe.
+          Every email has a link to stop that alert.
         </span>
       </div>
 
       {/* Alerts List */}
       {alerts.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-icon">🔔</div>
-          <div className="empty-title">No job alerts configured</div>
+          <div className="empty-icon"><Bell size={26} aria-hidden="true" /></div>
+          <div className="empty-title">No job alerts yet</div>
           <div className="empty-desc">
-            Save keyword and location criteria to receive email notifications when matching roles are indexed.
+            Choose keywords and a location, and we will email you when a matching job appears.
           </div>
           <button
             type="button"
             className="btn-primary"
             onClick={() => setIsModalOpen(true)}
           >
-            Create Your First Alert
+            Create an alert
           </button>
         </div>
       ) : (
@@ -144,7 +146,7 @@ export default function AlertsWorkspace({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: 'var(--seekers-text-secondary)', fontSize: '0.8125rem' }}>
                   <span>Location: <strong style={{ color: 'var(--seekers-text-primary)' }}>{alert.location}</strong></span>
                   <span>•</span>
-                  <span>Cadence: <strong style={{ color: 'var(--seekers-amber-400)' }}>{alert.frequency}</strong></span>
+                  <span>How often: <strong style={{ color: 'var(--seekers-brand-strong)' }}>{alert.frequency}</strong></span>
                 </div>
               </div>
 
@@ -198,7 +200,7 @@ export default function AlertsWorkspace({
                 fontSize: '1.2rem',
                 fontWeight: 700
               }}>
-                Create Role Alert
+                New job alert
               </h2>
               <button
                 type="button"
@@ -226,12 +228,12 @@ export default function AlertsWorkspace({
               )}
 
               <div className="form-group">
-                <label className="form-label" htmlFor="alert-query">Search Keywords / Role Query</label>
+                <label className="form-label" htmlFor="alert-query">Keywords</label>
                 <input
                   id="alert-query"
                   className="input-text"
                   type="text"
-                  placeholder="e.g. Fullstack Engineer OR Go"
+                  placeholder="For example: backend engineer"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   required
@@ -239,31 +241,21 @@ export default function AlertsWorkspace({
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="alert-location">Target Location</label>
-                <select
-                  id="alert-location"
-                  className="select-input"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                >
-                  <option value="Dhaka">Dhaka (Tech Hubs)</option>
-                  <option value="Chattogram">Chattogram</option>
-                  <option value="Remote">Remote Only</option>
-                  <option value="All Locations">All South Asia</option>
-                </select>
+                <label className="form-label" htmlFor="alert-location">Location</label>
+                <LocationInput id="alert-location" className="input-text" value={location} onCommit={setLocation} />
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="alert-freq">Alert Dispatch Frequency</label>
+                <label className="form-label" htmlFor="alert-freq">How often</label>
                 <select
                   id="alert-freq"
                   className="select-input"
                   value={frequency}
                   onChange={(e) => setFrequency(e.target.value as 'IMMEDIATE' | 'DAILY' | 'WEEKLY')}
                 >
-                  <option value="DAILY">Daily Digest (9:00 AM BD Time)</option>
-                  <option value="IMMEDIATE">Immediate (Upon crawl detection)</option>
-                  <option value="WEEKLY">Weekly Summary (Every Sunday)</option>
+                  <option value="DAILY">Daily, at 9:00 am Bangladesh time</option>
+                  <option value="IMMEDIATE">As soon as we find one</option>
+                  <option value="WEEKLY">Weekly, on Sunday</option>
                 </select>
               </div>
 
@@ -279,7 +271,7 @@ export default function AlertsWorkspace({
                   type="submit"
                   className="btn-primary"
                 >
-                  Save Subscription
+                  Save alert
                 </button>
               </div>
             </form>

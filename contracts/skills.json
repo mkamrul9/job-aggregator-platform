@@ -1,0 +1,505 @@
+{
+ "version": "1.0.0",
+ "description": "Canonical skill vocabulary. Edit contracts/skills.json, then copy to service-scraper/ and service-resume/ (validated by contracts/validate-contracts.js).",
+ "skills": {
+  "Python": [
+   "python3"
+  ],
+  "JavaScript": [
+   "js",
+   "ecmascript",
+   "es6"
+  ],
+  "TypeScript": [
+   "ts"
+  ],
+  "Java": [],
+  "Kotlin": [],
+  "Scala": [],
+  "C++": [
+   "cpp"
+  ],
+  "C#": [
+   "csharp",
+   "c sharp"
+  ],
+  ".NET": [
+   "dotnet",
+   ".net core",
+   "asp.net"
+  ],
+  "PHP": [],
+  "Laravel": [],
+  "Symfony": [],
+  "WordPress": [],
+  "Ruby": [],
+  "Ruby on Rails": [
+   "rails",
+   "ror"
+  ],
+  "Perl": [],
+  "Elixir": [],
+  "Erlang": [],
+  "Haskell": [],
+  "Clojure": [],
+  "Objective-C": [],
+  "MATLAB": [],
+  "Solidity": [],
+  "Dart": [],
+  "Flutter": [],
+  "React": [
+   "reactjs",
+   "react.js"
+  ],
+  "React Native": [],
+  "Angular": [
+   "angularjs"
+  ],
+  "Vue": [
+   "vuejs",
+   "vue.js"
+  ],
+  "Next.js": [
+   "nextjs"
+  ],
+  "Nuxt.js": [
+   "nuxt",
+   "nuxtjs"
+  ],
+  "Svelte": [],
+  "jQuery": [],
+  "Redux": [],
+  "HTML": [
+   "html5"
+  ],
+  "CSS": [
+   "css3"
+  ],
+  "Sass": [
+   "scss"
+  ],
+  "TailwindCSS": [
+   "tailwind",
+   "tailwind css"
+  ],
+  "Bootstrap": [],
+  "Webpack": [],
+  "Node.js": [
+   "nodejs",
+   "node js"
+  ],
+  "NestJS": [
+   "nest.js"
+  ],
+  "Express.js": [
+   "expressjs"
+  ],
+  "Django": [],
+  "Flask": [],
+  "FastAPI": [],
+  "Spring Boot": [
+   "springboot"
+  ],
+  "Spring Framework": [],
+  "Hibernate": [],
+  "GraphQL": [],
+  "gRPC": [],
+  "REST APIs": [
+   "rest api",
+   "restful",
+   "restful apis",
+   "restful api"
+  ],
+  "Microservices": [
+   "microservice",
+   "microservice architecture"
+  ],
+  "WebSockets": [
+   "websocket"
+  ],
+  "SQL": [],
+  "NoSQL": [],
+  "PostgreSQL": [
+   "postgres"
+  ],
+  "MySQL": [],
+  "MariaDB": [],
+  "SQL Server": [
+   "mssql",
+   "microsoft sql server"
+  ],
+  "Oracle Database": [
+   "oracle db"
+  ],
+  "MongoDB": [
+   "mongo"
+  ],
+  "Redis": [],
+  "Cassandra": [],
+  "DynamoDB": [],
+  "Elasticsearch": [
+   "elastic search"
+  ],
+  "Snowflake": [],
+  "BigQuery": [
+   "big query"
+  ],
+  "Redshift": [],
+  "Databricks": [],
+  "ClickHouse": [],
+  "Kafka": [
+   "apache kafka"
+  ],
+  "RabbitMQ": [],
+  "Apache Spark": [
+   "pyspark",
+   "spark sql"
+  ],
+  "Hadoop": [],
+  "Airflow": [
+   "apache airflow"
+  ],
+  "dbt": [],
+  "ETL": [
+   "elt"
+  ],
+  "Data Warehousing": [
+   "data warehouse"
+  ],
+  "Data Engineering": [],
+  "Data Analysis": [
+   "data analytics"
+  ],
+  "Data Science": [],
+  "Data Visualization": [],
+  "Machine Learning": [],
+  "Deep Learning": [],
+  "NLP": [
+   "natural language processing"
+  ],
+  "Computer Vision": [],
+  "LLMs": [
+   "llm",
+   "large language models",
+   "large language model"
+  ],
+  "Generative AI": [
+   "genai",
+   "gen ai"
+  ],
+  "Prompt Engineering": [],
+  "PyTorch": [],
+  "TensorFlow": [],
+  "scikit-learn": [
+   "sklearn"
+  ],
+  "pandas": [],
+  "NumPy": [],
+  "Keras": [],
+  "MLOps": [],
+  "Statistics": [
+   "statistical analysis"
+  ],
+  "A/B Testing": [
+   "ab testing",
+   "a/b tests"
+  ],
+  "Tableau": [],
+  "Power BI": [
+   "powerbi"
+  ],
+  "Looker": [],
+  "Google Analytics": [
+   "ga4"
+  ],
+  "Microsoft Excel": [
+   "ms excel",
+   "advanced excel"
+  ],
+  "Google Sheets": [],
+  "AWS": [
+   "amazon web services"
+  ],
+  "Azure": [
+   "microsoft azure"
+  ],
+  "Google Cloud": [
+   "gcp",
+   "google cloud platform"
+  ],
+  "Docker": [],
+  "Kubernetes": [
+   "k8s"
+  ],
+  "Terraform": [],
+  "Ansible": [],
+  "Jenkins": [],
+  "GitHub Actions": [],
+  "GitLab CI": [],
+  "CI/CD": [
+   "cicd",
+   "ci cd"
+  ],
+  "Helm Charts": [],
+  "Prometheus": [],
+  "Grafana": [],
+  "Datadog": [],
+  "Splunk": [],
+  "Linux": [],
+  "Unix": [],
+  "Bash": [
+   "shell scripting"
+  ],
+  "PowerShell": [],
+  "Git": [],
+  "DevOps": [],
+  "SRE": [
+   "site reliability engineering",
+   "site reliability"
+  ],
+  "Networking Protocols": [
+   "tcp/ip"
+  ],
+  "Cybersecurity": [
+   "cyber security",
+   "information security"
+  ],
+  "Penetration Testing": [
+   "pentesting"
+  ],
+  "SIEM": [],
+  "IAM": [
+   "identity and access management"
+  ],
+  "OAuth": [
+   "oauth2",
+   "oauth 2.0"
+  ],
+  "SOC 2": [
+   "soc2"
+  ],
+  "ISO 27001": [],
+  "GDPR": [],
+  "HIPAA": [],
+  "iOS": [],
+  "Android": [],
+  "SwiftUI": [],
+  "Unity": [
+   "unity3d"
+  ],
+  "Unreal Engine": [],
+  "Embedded Systems": [
+   "embedded software"
+  ],
+  "RTOS": [],
+  "FPGA": [],
+  "Verilog": [
+   "systemverilog"
+  ],
+  "PCB Design": [],
+  "IoT": [
+   "internet of things"
+  ],
+  "Robotics": [],
+  "AutoCAD": [],
+  "SolidWorks": [],
+  "Figma": [],
+  "Sketch App": [],
+  "Adobe Photoshop": [
+   "photoshop"
+  ],
+  "Adobe Illustrator": [],
+  "Adobe XD": [],
+  "InDesign": [
+   "adobe indesign"
+  ],
+  "After Effects": [],
+  "Premiere Pro": [
+   "adobe premiere"
+  ],
+  "UX Design": [
+   "user experience design",
+   "ux/ui",
+   "ui/ux"
+  ],
+  "UI Design": [
+   "user interface design"
+  ],
+  "User Research": [
+   "ux research"
+  ],
+  "Wireframing": [
+   "wireframes"
+  ],
+  "Prototyping": [],
+  "Design Systems": [
+   "design system"
+  ],
+  "Accessibility": [
+   "wcag"
+  ],
+  "Selenium": [],
+  "Cypress": [],
+  "Playwright": [],
+  "Jest": [],
+  "Unit Testing": [],
+  "Test Automation": [
+   "automated testing"
+  ],
+  "QA": [
+   "quality assurance"
+  ],
+  "Agile": [
+   "agile methodologies"
+  ],
+  "Scrum": [],
+  "Kanban": [],
+  "Jira": [],
+  "Confluence": [],
+  "Project Management": [],
+  "Program Management": [],
+  "Product Management": [],
+  "Product Strategy": [],
+  "Roadmapping": [
+   "product roadmap"
+  ],
+  "Stakeholder Management": [],
+  "Change Management": [],
+  "Six Sigma": [
+   "lean six sigma"
+  ],
+  "PMP": [],
+  "Business Analysis": [],
+  "Business Development": [],
+  "Salesforce": [
+   "sfdc"
+  ],
+  "HubSpot": [],
+  "CRM": [],
+  "SAP": [],
+  "ERP": [],
+  "NetSuite": [],
+  "Workday": [],
+  "ServiceNow": [],
+  "Zendesk": [],
+  "Customer Success": [],
+  "Customer Support": [
+   "customer service"
+  ],
+  "Technical Support": [],
+  "Account Management": [],
+  "Sales Operations": [
+   "revenue operations",
+   "revops"
+  ],
+  "Lead Generation": [],
+  "Cold Calling": [],
+  "Negotiation": [
+   "contract negotiation"
+  ],
+  "SEO": [
+   "search engine optimization"
+  ],
+  "SEM": [
+   "search engine marketing"
+  ],
+  "Google Ads": [
+   "adwords",
+   "google adwords"
+  ],
+  "Facebook Ads": [
+   "meta ads"
+  ],
+  "Digital Marketing": [],
+  "Content Marketing": [],
+  "Email Marketing": [],
+  "Social Media Marketing": [
+   "social media management"
+  ],
+  "Copywriting": [],
+  "Technical Writing": [],
+  "Content Strategy": [],
+  "Growth Marketing": [],
+  "Marketing Automation": [
+   "marketo"
+  ],
+  "Brand Management": [],
+  "Public Relations": [],
+  "Event Management": [
+   "event planning"
+  ],
+  "Video Editing": [],
+  "Graphic Design": [],
+  "Accounting": [],
+  "Bookkeeping": [],
+  "QuickBooks": [],
+  "GAAP": [],
+  "IFRS": [],
+  "Financial Modeling": [
+   "financial modelling"
+  ],
+  "Financial Analysis": [],
+  "Financial Reporting": [],
+  "FP&A": [],
+  "Budgeting": [],
+  "Forecasting": [],
+  "Auditing": [
+   "internal audit"
+  ],
+  "Payroll": [],
+  "Taxation": [
+   "tax compliance"
+  ],
+  "Risk Management": [],
+  "Compliance": [
+   "regulatory compliance"
+  ],
+  "AML": [
+   "anti-money laundering"
+  ],
+  "KYC": [],
+  "Recruiting": [
+   "talent acquisition"
+  ],
+  "Onboarding": [],
+  "Employee Relations": [],
+  "HRIS": [],
+  "Performance Management": [],
+  "Supply Chain": [
+   "supply chain management"
+  ],
+  "Logistics": [],
+  "Procurement": [],
+  "Inventory Management": [],
+  "Contract Management": [],
+  "Legal Research": [],
+  "Data Entry": [],
+  "Technical Sales": [
+   "sales engineering"
+  ],
+  "Blockchain": [
+   "web3"
+  ],
+  "Clinical Research": [],
+  "Patient Care": [],
+  "Nursing": [],
+  "Pharmacology": [],
+  "Curriculum Development": []
+ },
+ "case_sensitive": {
+  "Swift": "Swift",
+  "Rust": "Rust",
+  "Excel": "Microsoft Excel",
+  "Spark": "Apache Spark"
+ },
+ "contextual": [
+  "Go",
+  "R",
+  "C"
+ ],
+ "contextual_aliases": {
+  "golang": "Go",
+  "go lang": "Go",
+  "go language": "Go"
+ }
+}

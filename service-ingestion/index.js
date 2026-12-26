@@ -1,5 +1,4 @@
 // service-ingestion/index.js
-const { Kafka } = require('kafkajs');
 const { MongoClient } = require('mongodb');
 const { Client: EsClient } = require('@elastic/elasticsearch');
 const express = require('express');
@@ -16,7 +15,9 @@ const { startProjectionWorker } = require('./src/search/projection-worker');
 const { validateIncomingEvent } = require('./src/events/validator');
 const { createJobsRouter } = require('./src/api/jobs-router');
 const { createAdminRouter } = require('./src/api/admin-router');
+const { startExpiryWorker } = require('./src/catalog/expiry');
 const { processMessage } = require('./src/pipeline');
+const { startJobConsumer } = require('./src/events/consumer');
 
 // Environment variables
 const KAFKA_BROKER = process.env.KAFKA_BROKER || 'localhost:9092';
@@ -146,9 +147,10 @@ async function run() {
     // 3. Start background projection outbox worker to sync pending documents
     let projectionWorker = null;
     if (esClient) {
-      projectionWorker = startProjectionWorker(jobsCollection, esClient, { intervalMs: 15000, batchSize: 50 });
+      projectionWorker = startProjectionWorker(jobsCollection, esClient, { intervalMs: 5000, batchSize: 200, graceMs: 60000 });
       console.log('✅ Background projection outbox worker started');
     }
+    const expiryWorker = startExpiryWorker(jobsCollection);
 
     // 4. Start Express API for Job Fetching & Operations
     const app = createIngestionApp(
@@ -169,58 +171,11 @@ async function run() {
     let consumer = null;
 
     if (!isStandalone) {
-      const kafka = new Kafka({
-        clientId: 'job-ingestion-worker',
-        brokers: [KAFKA_BROKER],
+      consumer = startJobConsumer({
+        broker: KAFKA_BROKER,
+        topic: TOPIC,
+        handlers: { jobsCollection, deadLettersCollection, esClient },
       });
-      consumer = kafka.consumer({ groupId: 'mongo-ingestion-group' });
-
-      let retries = 5;
-      while (retries > 0) {
-        try {
-          await consumer.connect();
-          break;
-        } catch (err) {
-          console.error(`❌ Kafka connection failed, retries left: ${retries}`, err.message);
-          retries -= 1;
-          if (retries === 0) {
-            console.warn('⚠️ Starting without Kafka consumer (API remains operational)');
-            break;
-          }
-          await new Promise((resolve) => setTimeout(resolve, 3000));
-        }
-      }
-
-      if (retries > 0) {
-        // Subscribe to both versioned topic and legacy topic for seamless transition
-        await consumer.subscribe({ topics: [TOPIC, 'jobs.new'], fromBeginning: true });
-        console.log(`✅ Subscribed to Kafka topics: ${TOPIC}, jobs.new`);
-
-        await consumer.run({
-          autoCommit: false,
-          eachMessage: async ({ topic, partition, message }) => {
-            try {
-              const outcome = await processMessage(message.value, {
-                jobsCollection,
-                deadLettersCollection,
-                esClient,
-              });
-
-              // Advance offset ONLY after canonical MongoDB persistence or durable dead-letter quarantine
-              const nextOffset = (BigInt(message.offset) + 1n).toString();
-              await consumer.commitOffsets([{ topic, partition, offset: nextOffset }]);
-
-              if (outcome && !outcome.quarantined) {
-                console.log(`💾 Saved canonical job to DB + ES: ${outcome.title} at ${outcome.company}`);
-              }
-            } catch (err) {
-              // Critical: Do NOT commit offset on unrecoverable DB error so work is not lost
-              console.error('❌ Error processing message, offset not committed:', err.message);
-              throw err;
-            }
-          },
-        });
-      }
     } else {
       console.log('ℹ️ Running in STANDALONE_MODE: Kafka consumer disabled');
     }
@@ -228,12 +183,13 @@ async function run() {
     // Handle graceful shutdowns
     const shutdown = async () => {
       server.close();
+      expiryWorker.stop();
       if (projectionWorker) {
         projectionWorker.stop();
       }
       if (consumer) {
         try {
-          await consumer.disconnect();
+          await consumer.stop();
         } catch {}
       }
       await mongoClient.close();

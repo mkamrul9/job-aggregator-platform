@@ -360,12 +360,14 @@ describe('service-ingestion unit tests', () => {
 
     it('should parse message, canonicalize, and dual-write to Mongo and Elasticsearch with stable UUID', async () => {
       let mongoUpdateArgs = null;
+      let projectionUpdate = null;
       let esIndexArgs = null;
 
       const mockCollection = {
         findOne: async () => null,
         updateOne: async (filter, update, options) => {
-          mongoUpdateArgs = { filter, update, options };
+          if (options?.upsert) mongoUpdateArgs = { filter, update, options };
+          else projectionUpdate = update;
         },
       };
 
@@ -393,6 +395,7 @@ describe('service-ingestion unit tests', () => {
       assert.strictEqual(mongoUpdateArgs.options.upsert, true);
       assert.strictEqual(esIndexArgs.index, 'jobs_index');
       assert.strictEqual(esIndexArgs.id, processed.id);
+      assert.strictEqual(projectionUpdate.$set.projection_status, 'INDEXED');
     });
 
     it('should tolerate Elasticsearch indexing failure gracefully', async () => {

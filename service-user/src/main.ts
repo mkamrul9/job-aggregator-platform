@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { initializeFirebaseAdmin } from './auth/firebase-admin.provider';
 import { Logger } from '@nestjs/common';
@@ -9,7 +10,10 @@ async function bootstrap() {
   // Initialize Firebase Admin SDK predictably
   initializeFirebaseAdmin();
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Read the visitor's address from the gateway on the private network
+  app.set('trust proxy', 'uniquelocal');
+  app.enableShutdownHooks();
 
   // Strict origin whitelist for CORS (prevent reflection of arbitrary origins)
   const configuredOrigins = process.env.CORS_ALLOWED_ORIGINS

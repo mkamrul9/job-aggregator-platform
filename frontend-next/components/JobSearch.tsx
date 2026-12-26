@@ -70,7 +70,7 @@ export default function JobSearch() {
         <button
           type="submit"
           disabled={loading}
-          className="btn-amber"
+          className="btn-primary"
           id="job-search-btn"
         >
           {loading ? (

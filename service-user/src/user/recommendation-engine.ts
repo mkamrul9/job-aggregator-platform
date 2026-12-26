@@ -292,22 +292,19 @@ export function scoreJob(
 
   // 3. Seniority Alignment (0-15 pts) - strictly ground claims
   let seniorityReason = 'Seniority not specified on listing';
-  const jobSeniority = (job.seniority || '').toUpperCase();
+  // The catalog calls this level ENTRY; JUNIOR only appears in older records
+  const rawSeniority = (job.seniority || '').toUpperCase();
+  const jobSeniority = rawSeniority === 'JUNIOR' ? 'ENTRY' : rawSeniority;
 
-  const candHasSeniority =
-    candTitle.includes('lead') ||
-    candTitle.includes('staff') ||
-    candTitle.includes('principal')
-      ? 'LEAD'
-      : candTitle.includes('senior') || candTitle.includes('sr')
-        ? 'SENIOR'
-        : candTitle.includes('junior') ||
-            candTitle.includes('entry') ||
-            candTitle.includes('intern')
-          ? 'JUNIOR'
-          : candTitle.length > 0
-            ? 'MID'
-            : null;
+  const candHasSeniority = /\b(lead|staff|principal)\b/.test(candTitle)
+    ? 'LEAD'
+    : /\b(senior|sr)\b/.test(candTitle)
+      ? 'SENIOR'
+      : /\b(junior|jr|entry|intern|trainee|graduate)\b/.test(candTitle)
+        ? 'ENTRY'
+        : candTitle.length > 0
+          ? 'MID'
+          : null;
 
   if (jobSeniority && jobSeniority !== 'UNSPECIFIED') {
     if (candHasSeniority) {
@@ -317,7 +314,7 @@ export function scoreJob(
       } else if (
         (candHasSeniority === 'SENIOR' && jobSeniority === 'LEAD') ||
         (candHasSeniority === 'MID' && jobSeniority === 'SENIOR') ||
-        (candHasSeniority === 'JUNIOR' && jobSeniority === 'MID')
+        (candHasSeniority === 'ENTRY' && jobSeniority === 'MID')
       ) {
         score += 8;
         seniorityReason = `Role seniority is ${jobSeniority.toLowerCase()} (adjacent to your experience)`;
@@ -634,7 +631,7 @@ export const STANDALONE_SEED_JOBS: CatalogJobResponse[] = [
     company: 'Microservices Asia',
     location: 'Chittagong, Bangladesh',
     remote_eligibility: 'ON_SITE',
-    seniority: 'JUNIOR',
+    seniority: 'ENTRY',
     job_type: 'FULL_TIME',
     salary: { min: 80000, max: 120000, currency: 'BDT', period: 'MONTHLY' },
     skills: ['Go', 'Docker', 'PostgreSQL'],

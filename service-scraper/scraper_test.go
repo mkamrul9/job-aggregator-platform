@@ -357,7 +357,7 @@ func TestOfflineFixtureExecution(t *testing.T) {
 		if env.EventType != "job.collected.v1" {
 			t.Errorf("Unexpected event_type: %s", env.EventType)
 		}
-		if env.SchemaVersion != "1.0.0" {
+		if env.SchemaVersion != "1.1.0" {
 			t.Errorf("Unexpected schema_version: %s", env.SchemaVersion)
 		}
 		if env.Producer != "service-scraper" {

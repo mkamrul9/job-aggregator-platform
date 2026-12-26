@@ -3,14 +3,16 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies required for building some Python packages
-RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ && rm -rf /var/lib/apt/lists/*
+# Fonts for generated PDFs: Latin, Greek, Cyrillic and Bengali
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-core \
+    && mkdir -p /usr/share/fonts/seekers \
+    && cp /usr/share/fonts/truetype/noto/NotoSans-Regular.ttf /usr/share/fonts/truetype/noto/NotoSans-Bold.ttf \
+          /usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf /usr/share/fonts/truetype/noto/NotoSansBengali-Bold.ttf \
+          /usr/share/fonts/seekers/ \
+    && apt-get purge -y fonts-noto-core && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-
-# Download the spaCy NLP model
-RUN python -m spacy download en_core_web_sm
 
 # Copy the application code and shared protos
 COPY . .
@@ -23,4 +25,5 @@ USER appuser
 EXPOSE 8000 50051
 
 # Start the REST API by default (docker-compose will override this for the gRPC container)
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# A busy processor can make a healthy worker slow to answer, so allow 30 seconds before replacing it
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--timeout-worker-healthcheck", "30"]

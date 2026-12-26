@@ -1,0 +1,117 @@
+# Deploying Seekers
+
+Everything runs on one Linux server with Docker. Visitors reach only Caddy, which gets and renews the
+HTTPS certificate by itself. Databases and services stay on a private network.
+
+## What you need
+
+| | |
+|---|---|
+| Server | Ubuntu 24.04 or similar, 4 CPU cores and 8 GB memory or more, 60 GB disk, ports 80 and 443 open |
+| Software | [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin, Node.js 20 or newer (only for the setup script), Git |
+| Domain | An `A` record pointing at the server. Leave out an `AAAA` record: Docker hides IPv6 visitors behind one address, so they would share one rate limit |
+| Firebase project | For sign-in. The free plan is enough to start |
+| SMTP account | Optional, to send job alert emails |
+
+Without Firebase, job search, apply links, the ATS check and the resume maker still work. Accounts,
+saved jobs, applications and alerts do not.
+
+## 1. Set up Firebase sign-in
+
+1. Create a project at <https://console.firebase.google.com>.
+2. Authentication > Sign-in method: turn on **Email/Password**.
+3. Authentication > Settings > Authorized domains: add your domain.
+4. Project settings > General: add a **Web app**. Note its `apiKey`, `authDomain` and `projectId`.
+5. Project settings > Service accounts: **Generate new private key**. This file is a secret. Never commit it.
+
+## 2. Set up the server
+
+```bash
+git clone <your repository> seekers && cd seekers
+node scripts/init-production.js
+```
+
+This creates `.env` with strong random secrets and a `secrets/` folder. Git ignores both.
+
+1. Copy the Firebase key to `secrets/firebase-service-account.json`, then run
+   `chmod 644 secrets/firebase-service-account.json && chmod 755 secrets` so the service can read it.
+2. Edit `.env`:
+
+```ini
+SITE_ADDRESS=jobs.example.com
+PUBLIC_URL=https://jobs.example.com
+FIREBASE_PROJECT_ID=...
+FIREBASE_WEB_API_KEY=...
+FIREBASE_AUTH_DOMAIN=...
+SMTP_HOST=...          # leave empty to record alert emails without sending them
+SMTP_USER=...
+SMTP_PASS=...
+SMTP_FROM='Seekers Job Alerts <alerts@jobs.example.com>'
+```
+
+Elasticsearch needs this once per server:
+
+```bash
+echo 'vm.max_map_count=262144' | sudo tee /etc/sysctl.d/99-seekers.conf && sudo sysctl --system
+```
+
+## 3. Start
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml ps
+```
+
+The first build takes several minutes. Job collection starts right away and the first listings are
+searchable within a few minutes. Open your domain and search.
+
+The Firebase web settings are built into the pages. After changing them, run the `up -d --build` command again.
+
+## Updating
+
+```bash
+git pull
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Database changes are applied when `user-service` starts. Take a backup first.
+
+## Backups
+
+These hold everything that cannot be collected again: accounts, uploaded resumes, and alert history
+with unsubscribes.
+
+```bash
+mkdir -p backups
+docker compose -f docker-compose.prod.yml exec -T user-postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > backups/users-$(date +%F).sql.gz
+docker run --rm -v seekers_user_storage:/storage:ro -v seekers_notification_data:/notifications:ro -v "$PWD/backups:/out" alpine tar czf /out/files-$(date +%F).tar.gz /storage /notifications
+```
+
+Copy the files off the server, keep `.env` somewhere safe, and practise a restore before you depend on it.
+
+## Looking after it
+
+| Task | Command |
+|---|---|
+| Follow the logs | `docker compose -f docker-compose.prod.yml logs -f --tail 100` |
+| See job collection | `docker compose -f docker-compose.prod.yml logs scraper-service --tail 50` |
+| Start monitoring | `docker compose -f docker-compose.prod.yml --profile monitoring up -d`, then `ssh -L 3004:localhost:3004 your-server` and open <http://localhost:3004> |
+| Admin console | `https://your-domain/admin/` |
+| Load test | See the top of `scripts/load-test.js`. Never point it at a site that people are using |
+
+## Good to know
+
+- **Many visitors at once.** The resume service runs 4 worker processes; set `RESUME_WORKERS` in `.env` to match
+  the number of CPU cores if people make many PDFs. Keep other heavy programs off the server: search is the first
+  thing to slow down when the processor is full.
+- **Job sources.** Listings come from public job APIs: Greenhouse, Ashby and Lever company boards, Himalayas,
+  Arbeitnow, Jobicy, Remote OK and Remotive. Set `GREENHOUSE_BOARDS`, `ASHBY_BOARDS` or `LEVER_BOARDS` in
+  `.env` to choose companies. Sites that forbid automated collection, such as LinkedIn and
+  Indeed, are not used. Several boards ask to be credited with a link, which the job pages do. Check each source's terms
+  before charging money for the service.
+- **Removed jobs.** A listing expires at its deadline, or once its source stops showing it (3 days for company
+  boards, 21 days for job boards).
+- **Signing out everywhere.** To handle many visitors, a checked sign-in is trusted for up to 60 seconds, so a revoked
+  session can keep working that long on ordinary pages. Data export, account deletion and admin actions are always checked.
+- **One server.** Alert delivery keeps its state in a file, so run one `notification-service`. If the server is down, the
+  site is down.

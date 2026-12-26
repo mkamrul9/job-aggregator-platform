@@ -1,0 +1,4 @@
+# Gets and renews the HTTPS certificate for SITE_ADDRESS automatically.
+{$SITE_ADDRESS} {
+	reverse_proxy api-gateway:80
+}

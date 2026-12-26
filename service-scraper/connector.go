@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -50,7 +50,8 @@ type Connector interface {
 // 1. Greenhouse ATS Connector
 // -------------------------------------------------------------
 type GreenhouseConnector struct {
-	client *http.Client
+	client  *http.Client
+	limiter *RateLimiter
 }
 
 type greenhouseJob struct {
@@ -60,8 +61,10 @@ type greenhouseJob struct {
 	Location    struct {
 		Name string `json:"name"`
 	} `json:"location"`
-	Content string `json:"content"`
-	Company string `json:"company_name"`
+	Content        string `json:"content"`
+	Company        string `json:"company_name"`
+	FirstPublished string `json:"first_published"`
+	Deadline       string `json:"application_deadline"`
 }
 
 type greenhouseResponse struct {
@@ -69,36 +72,14 @@ type greenhouseResponse struct {
 }
 
 func (c *GreenhouseConnector) FetchJobs(ctx context.Context, source SourceConfig, limit int) ([]JobCollectedV1Payload, error) {
-	if source.BaseURL == "" {
-		return nil, errors.New("greenhouse source missing base_url")
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source.BaseURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "SeekersBot/1.0 (+https://seekers.example.com/bot)")
-	req.Header.Set("Accept", "application/json")
-
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusTooManyRequests {
-		return nil, ErrRateLimited
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected status %d from Greenhouse endpoint", resp.StatusCode)
-	}
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 10*1024*1024)) // 10MB limit
-	if err != nil {
-		return nil, err
-	}
-
-	return ParseGreenhousePayload(body, source.ID, source.Name, limit)
+	return fetchBoards(ctx, source, c.limiter, func(b Board) ([]JobCollectedV1Payload, error) {
+		// content=true is required: without it the API omits descriptions
+		body, err := fetchJSON(ctx, c.client, source.BaseURL+"/"+url.PathEscape(b.Slug)+"/jobs?content=true")
+		if err != nil {
+			return nil, err
+		}
+		return ParseGreenhousePayload(body, source.ID, b.Name, limit)
+	})
 }
 
 // ParseGreenhousePayload parses raw Greenhouse JSON bytes without inventing missing data
@@ -108,58 +89,27 @@ func ParseGreenhousePayload(body []byte, sourceID string, defaultCompany string,
 		return nil, fmt.Errorf("%w: %v", ErrDriftDetected, err)
 	}
 
-	results := make([]JobCollectedV1Payload, 0, len(ghResp.Jobs))
-	now := time.Now().UTC().Format(time.RFC3339)
-
-	for _, j := range ghResp.Jobs {
-		if limit > 0 && len(results) >= limit {
-			break
-		}
-
-		title := strings.TrimSpace(j.Title)
+	return collect(sourceID, limit, len(ghResp.Jobs), func(i int) rawJob {
+		j := ghResp.Jobs[i]
 		company := strings.TrimSpace(j.Company)
 		if company == "" {
 			company = defaultCompany
 		}
-		rawLoc := strings.TrimSpace(j.Location.Name)
-		url := strings.TrimSpace(j.AbsoluteURL)
-		jobID := fmt.Sprintf("%d", j.ID)
-		desc := StripHTML(j.Content)
-
-		// Validate required contract fields without inventing fake locations or descriptions
-		if title == "" || url == "" || j.ID <= 0 || company == "" || len(desc) < 10 {
-			continue // Skip incomplete or malformed record
+		id := ""
+		if j.ID > 0 {
+			id = fmt.Sprintf("%d", j.ID)
 		}
-
-		if rawLoc == "" {
-			rawLoc = "Unspecified"
-		}
-
-		results = append(results, JobCollectedV1Payload{
-			Source:        sourceID,
-			SourceJobID:   jobID,
-			URL:           url,
-			SourceURLHash: HashURL(url),
-			Title:         title,
-			Company:       company,
-			Location:      rawLoc,
-			Description:   desc,
-			CollectedAt:   now,
-		})
-	}
-
-	if len(ghResp.Jobs) > 0 && len(results) == 0 {
-		return nil, fmt.Errorf("%w: all %d records lacked required fields (title, company, description >= 10 chars, or url)", ErrDriftDetected, len(ghResp.Jobs))
-	}
-
-	return results, nil
+		return rawJob{ID: id, URL: j.AbsoluteURL, Title: j.Title, Company: company, Location: j.Location.Name,
+			Description: HTMLToText(j.Content), Published: parseTime(j.FirstPublished), Expires: parseTime(j.Deadline)}
+	})
 }
 
 // -------------------------------------------------------------
 // 2. Lever ATS Connector
 // -------------------------------------------------------------
 type LeverConnector struct {
-	client *http.Client
+	client  *http.Client
+	limiter *RateLimiter
 }
 
 type leverPosting struct {
@@ -173,39 +123,29 @@ type leverPosting struct {
 	} `json:"categories"`
 	DescriptionPlain string `json:"descriptionPlain"`
 	Description      string `json:"description"`
+	Lists            []struct {
+		Text    string `json:"text"`
+		Content string `json:"content"`
+	} `json:"lists"`
+	AdditionalPlain string `json:"additionalPlain"`
+	WorkplaceType   string `json:"workplaceType"`
+	CreatedAt       int64  `json:"createdAt"`
+	SalaryRange     *struct {
+		Currency string  `json:"currency"`
+		Interval string  `json:"interval"`
+		Min      float64 `json:"min"`
+		Max      float64 `json:"max"`
+	} `json:"salaryRange"`
 }
 
 func (c *LeverConnector) FetchJobs(ctx context.Context, source SourceConfig, limit int) ([]JobCollectedV1Payload, error) {
-	if source.BaseURL == "" {
-		return nil, errors.New("lever source missing base_url")
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source.BaseURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "SeekersBot/1.0 (+https://seekers.example.com/bot)")
-	req.Header.Set("Accept", "application/json")
-
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusTooManyRequests {
-		return nil, ErrRateLimited
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected status %d from Lever endpoint", resp.StatusCode)
-	}
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 10*1024*1024))
-	if err != nil {
-		return nil, err
-	}
-
-	return ParseLeverPayload(body, source.ID, source.Name, limit)
+	return fetchBoards(ctx, source, c.limiter, func(b Board) ([]JobCollectedV1Payload, error) {
+		body, err := fetchJSON(ctx, c.client, source.BaseURL+"/"+url.PathEscape(b.Slug)+"?mode=json")
+		if err != nil {
+			return nil, err
+		}
+		return ParseLeverPayload(body, source.ID, b.Name, limit)
+	})
 }
 
 // ParseLeverPayload parses raw Lever JSON bytes without inventing missing data
@@ -215,63 +155,29 @@ func ParseLeverPayload(body []byte, sourceID string, defaultCompany string, limi
 		return nil, fmt.Errorf("%w: %v", ErrDriftDetected, err)
 	}
 
-	results := make([]JobCollectedV1Payload, 0, len(postings))
-	now := time.Now().UTC().Format(time.RFC3339)
-
-	for _, p := range postings {
-		if limit > 0 && len(results) >= limit {
-			break
+	return collect(sourceID, limit, len(postings), func(i int) rawJob {
+		p := postings[i]
+		// Lever keeps responsibilities and requirements in separate lists; join the full posting
+		parts := []string{tidyText(p.DescriptionPlain)}
+		if parts[0] == "" {
+			parts[0] = HTMLToText(p.Description)
 		}
-
-		title := strings.TrimSpace(p.Text)
-		url := strings.TrimSpace(p.HostedURL)
-		jobID := strings.TrimSpace(p.ID)
-		loc := strings.TrimSpace(p.Categories.Location)
-
-		company := defaultCompany
-		if company == "" && strings.Contains(url, "jobs.lever.co/") {
-			parts := strings.Split(url, "jobs.lever.co/")
-			if len(parts) > 1 {
-				slug := strings.Split(parts[1], "/")[0]
-				company = strings.Title(slug)
-			}
+		for _, l := range p.Lists {
+			parts = append(parts, strings.TrimSpace(l.Text+"\n"+HTMLToText(l.Content)))
 		}
-		if company == "" {
-			company = "Lever Hiring Partner"
+		if extra := tidyText(p.AdditionalPlain); extra != "" {
+			parts = append(parts, extra)
 		}
-
-		desc := strings.TrimSpace(p.DescriptionPlain)
-		if desc == "" {
-			desc = StripHTML(p.Description)
+		r := rawJob{ID: p.ID, URL: p.HostedURL, Title: p.Text, Company: defaultCompany, Location: p.Categories.Location,
+			Description: strings.TrimSpace(strings.Join(parts, "\n\n")), Remote: p.WorkplaceType, JobType: p.Categories.Commitment}
+		if p.CreatedAt > 0 {
+			r.Published = unixTime(p.CreatedAt / 1000)
 		}
-
-		// Reject incomplete records rather than inventing descriptions or locations
-		if title == "" || url == "" || jobID == "" || len(desc) < 10 {
-			continue
+		if p.SalaryRange != nil {
+			r.Salary = NormalizeSalary(p.SalaryRange.Currency, p.SalaryRange.Interval, p.SalaryRange.Min, p.SalaryRange.Max)
 		}
-
-		if loc == "" {
-			loc = "Unspecified"
-		}
-
-		results = append(results, JobCollectedV1Payload{
-			Source:        sourceID,
-			SourceJobID:   jobID,
-			URL:           url,
-			SourceURLHash: HashURL(url),
-			Title:         title,
-			Company:       company,
-			Location:      loc,
-			Description:   desc,
-			CollectedAt:   now,
-		})
-	}
-
-	if len(postings) > 0 && len(results) == 0 {
-		return nil, fmt.Errorf("%w: all %d Lever records lacked required fields (text, hostedUrl, id, or description >= 10 chars)", ErrDriftDetected, len(postings))
-	}
-
-	return results, nil
+		return r
+	})
 }
 
 // -------------------------------------------------------------

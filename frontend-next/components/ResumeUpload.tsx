@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { FileUp } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 
 export default function ResumeUpload() {
@@ -398,23 +399,20 @@ export default function ResumeUpload() {
   return (
     <div
       style={{
-        backgroundColor: 'var(--seekers-bg-surface)',
-        border: '1px solid var(--seekers-border-medium)',
-        borderRadius: 'var(--radius-md)',
-        padding: '1.25rem',
-        marginTop: '1.5rem',
+        borderTop: '1px solid var(--seekers-border-subtle)',
+        paddingTop: '1.25rem',
+        marginTop: '1.25rem',
       }}
     >
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '1.25rem' }}>📄</span>
           <div>
             <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-              Candidate Resume &amp; NLP Skill Extraction
+              Add skills from your resume
             </h3>
             <p style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>
-              Upload your digital text-layer PDF (max 10MB). Extracted skills are staged for candidate review before profile enrichment.
+              Upload a PDF up to 10 MB. You choose which of the skills we find go into your profile.
             </p>
           </div>
         </div>
@@ -430,7 +428,7 @@ export default function ResumeUpload() {
                 border: '1px solid var(--seekers-border-subtle)',
                 borderRadius: 'var(--radius-xs)',
                 padding: '0.35rem 0.65rem',
-                color: 'var(--seekers-amber-400)',
+                color: 'var(--seekers-brand-strong)',
                 fontSize: '0.75rem',
                 cursor: 'pointer',
               }}
@@ -451,7 +449,7 @@ export default function ResumeUpload() {
                 cursor: 'pointer',
               }}
             >
-              {deleting ? 'Removing...' : 'Remove Resume'}
+              {deleting ? 'Removing...' : 'Remove resume'}
             </button>
           </div>
         )}
@@ -462,10 +460,10 @@ export default function ResumeUpload() {
         <div
           style={{
             padding: '0.65rem 0.85rem',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            backgroundColor: 'var(--seekers-danger-dim)',
             border: '1px solid var(--seekers-danger)',
             borderRadius: 'var(--radius-xs)',
-            color: '#fca5a5',
+            color: 'var(--seekers-danger)',
             fontSize: '0.8125rem',
             marginBottom: '1rem',
           }}
@@ -482,11 +480,11 @@ export default function ResumeUpload() {
             onDragLeave={() => setDragActive(false)}
             onDrop={handleFileDrop}
             style={{
-              border: `2px dashed ${dragActive ? 'var(--seekers-amber-500)' : 'var(--seekers-border-strong)'}`,
+              border: `2px dashed ${dragActive ? 'var(--seekers-brand)' : 'var(--seekers-border-strong)'}`,
               borderRadius: 'var(--radius-sm)',
               padding: '1.75rem 1rem',
               textAlign: 'center',
-              backgroundColor: dragActive ? 'var(--seekers-amber-dim)' : 'var(--seekers-bg-elevated)',
+              backgroundColor: dragActive ? 'var(--seekers-brand-soft)' : 'var(--seekers-bg-elevated)',
               cursor: 'pointer',
               display: 'block',
               transition: 'border-color 0.2s, background-color 0.2s',
@@ -498,12 +496,12 @@ export default function ResumeUpload() {
               style={{ display: 'none' }}
               onChange={(e) => validateAndSetFile(e.target.files?.[0])}
             />
-            <div style={{ fontSize: '1.75rem', marginBottom: '0.35rem' }}>📂</div>
+            <FileUp size={26} color="var(--seekers-brand)" style={{ margin: '0 auto 0.5rem' }} aria-hidden="true" />
             <p style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-              {file ? file.name : 'Click to select or drag and drop your PDF resume'}
+              {file ? file.name : 'Choose a PDF, or drop it here'}
             </p>
             <p style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)', marginTop: '0.2rem' }}>
-              Text-layer digital PDF only • Maximum 10MB
+              PDF with selectable text, up to 10 MB
             </p>
           </label>
 
@@ -514,10 +512,10 @@ export default function ResumeUpload() {
               </span>
               <button
                 type="submit"
-                className="btn-amber"
+                className="btn-primary"
                 style={{ minHeight: '36px', padding: '0 1rem', fontSize: '0.8125rem' }}
               >
-                Upload &amp; Extract Skills
+                Find my skills
               </button>
             </div>
           )}
@@ -527,9 +525,9 @@ export default function ResumeUpload() {
       {/* Stage: UPLOADING */}
       {stage === 'UPLOADING' && (
         <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
-          <div style={{ display: 'inline-block', width: '24px', height: '24px', border: '3px solid var(--seekers-amber-500)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+          <div style={{ display: 'inline-block', width: '24px', height: '24px', border: '3px solid var(--seekers-brand)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
           <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: 'var(--seekers-text-primary)' }}>
-            Uploading resume securely to private storage...
+            Uploading…
           </p>
         </div>
       )}
@@ -537,9 +535,9 @@ export default function ResumeUpload() {
       {/* Stage: PROCESSING */}
       {stage === 'PROCESSING' && (
         <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
-          <div style={{ display: 'inline-block', width: '28px', height: '28px', border: '3px solid var(--seekers-amber-500)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+          <div style={{ display: 'inline-block', width: '28px', height: '28px', border: '3px solid var(--seekers-brand)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
           <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-            Extracting technical skills with spaCy NLP...
+            Finding your skills…
           </p>
           <p style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)', marginTop: '0.25rem' }}>
             Document ID: {activeFileName} • Polling extraction results asynchronously
@@ -552,16 +550,16 @@ export default function ResumeUpload() {
         <div>
           <div style={{ marginBottom: '0.75rem' }}>
             <h4 style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-              Extracted Skills Staging Area
+              Skills we found
             </h4>
             <p style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>
-              Select the skills you want added to your persistent candidate profile. Skills are only merged upon confirmation.
+              Choose the skills to add to your profile. Nothing is added until you confirm.
             </p>
           </div>
 
           {extractedSkills.length === 0 ? (
             <p style={{ fontSize: '0.8125rem', color: 'var(--seekers-text-muted)', fontStyle: 'italic', marginBottom: '1rem' }}>
-              No canonical technical skills were detected in this document.
+              We could not find any skills in this file.
             </p>
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '1rem' }}>
@@ -580,9 +578,9 @@ export default function ResumeUpload() {
                       borderRadius: 'var(--radius-pill)',
                       fontSize: '0.8125rem',
                       fontWeight: isSelected ? 600 : 400,
-                      backgroundColor: isSelected ? 'var(--seekers-amber-dim)' : 'var(--seekers-bg-elevated)',
-                      border: `1px solid ${isSelected ? 'var(--seekers-amber-500)' : 'var(--seekers-border-medium)'}`,
-                      color: isSelected ? 'var(--seekers-amber-400)' : 'var(--seekers-text-secondary)',
+                      backgroundColor: isSelected ? 'var(--seekers-brand-soft)' : 'var(--seekers-bg-elevated)',
+                      border: `1px solid ${isSelected ? 'var(--seekers-brand)' : 'var(--seekers-border-medium)'}`,
+                      color: isSelected ? 'var(--seekers-brand-strong)' : 'var(--seekers-text-secondary)',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease',
                     }}
@@ -598,7 +596,7 @@ export default function ResumeUpload() {
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
             <button
               type="button"
-              className="btn-amber"
+              className="btn-primary"
               onClick={handleApplySkills}
               disabled={applying || selectedSkills.size === 0}
               style={{ minHeight: '38px', padding: '0 1.25rem' }}
@@ -611,7 +609,7 @@ export default function ResumeUpload() {
               onClick={() => setStage('IDLE')}
               style={{ minHeight: '38px', padding: '0 1rem' }}
             >
-              Cancel / Re-upload
+              Choose another file
             </button>
           </div>
         </div>
@@ -619,10 +617,10 @@ export default function ResumeUpload() {
 
       {/* Stage: SUCCESS */}
       {stage === 'SUCCESS' && (
-        <div style={{ padding: '1rem', backgroundColor: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: 'var(--radius-sm)' }}>
+        <div style={{ padding: '1rem', backgroundColor: 'var(--seekers-success-dim)', border: '1px solid var(--seekers-success-border)', borderRadius: 'var(--radius-sm)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
             <span style={{ color: 'var(--seekers-success)', fontWeight: 700 }}>✓</span>
-            <strong style={{ color: '#86efac', fontSize: '0.875rem' }}>Resume Active &amp; Skills Enriched</strong>
+            <strong style={{ color: 'var(--seekers-success)', fontSize: '0.875rem' }}>Resume Active &amp; Skills Enriched</strong>
           </div>
           <p style={{ fontSize: '0.75rem', color: 'var(--seekers-text-secondary)', marginBottom: '0.75rem' }}>
             Active Document: <strong>{activeFileName || 'resume.pdf'}</strong>. Your reviewed skills have been merged into your profile.
@@ -643,7 +641,7 @@ export default function ResumeUpload() {
               onClick={() => setStage('IDLE')}
               style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', minHeight: '32px' }}
             >
-              Upload New Version
+              Upload a new version
             </button>
           </div>
         </div>
@@ -658,7 +656,7 @@ export default function ResumeUpload() {
             onClick={() => { setStage('IDLE'); setError(null); }}
             style={{ fontSize: '0.8125rem', padding: '0.4rem 0.85rem' }}
           >
-            Try Again
+            Try again
           </button>
         </div>
       )}

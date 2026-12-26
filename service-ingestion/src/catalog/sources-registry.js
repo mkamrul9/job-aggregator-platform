@@ -7,6 +7,29 @@ const crypto = require('crypto');
  * Authoritative Canonical Launch Sources
  * Sourced directly from Go collector specifications and legal permission reviews.
  */
+const publicFeed = (id, name, host, baseUrl, permissionRef, extra = {}) => ({
+  id,
+  name,
+  version: '1.0.0',
+  owner: 'Seekers Ingestion Team',
+  approvedHosts: [host],
+  permissionRef,
+  reviewDate: '2026-12-25',
+  fieldsCoverage: ['title', 'company', 'location', 'description', 'url', 'source_job_id'],
+  attribution: `Source: ${name} (${host})`,
+  rateLimitRps: 1.0,
+  dailyLimit: 200,
+  timeoutSeconds: 60,
+  status: 'HEALTHY',
+  enabled: true,
+  type: 'json_api',
+  baseUrl,
+  jobsCollected: 0,
+  lastRunAt: null,
+  lastSuccessAt: null,
+  ...extra
+});
+
 const CANONICAL_SOURCES = [
   {
     id: 'greenhouse-feed',
@@ -50,6 +73,18 @@ const CANONICAL_SOURCES = [
     lastRunAt: null,
     lastSuccessAt: null
   },
+  publicFeed('ashby-feed', 'Ashby Public Job Postings API', 'api.ashbyhq.com', 'https://api.ashbyhq.com/posting-api/job-board',
+    'Public job posting API documented at developers.ashbyhq.com', { rateLimitRps: 2.0, dailyLimit: 5000 }),
+  publicFeed('himalayas', 'Himalayas', 'himalayas.app', 'https://himalayas.app/jobs/api',
+    'Public jobs API at himalayas.app/api; link back to listing'),
+  publicFeed('remoteok', 'Remote OK', 'remoteok.com', 'https://remoteok.com/api',
+    'API terms in feed: follow link back and mention Remote OK as source'),
+  publicFeed('arbeitnow', 'Arbeitnow', 'arbeitnow.com', 'https://www.arbeitnow.com/api/job-board-api',
+    'Free public job board API at arbeitnow.com/api; link back to listing'),
+  publicFeed('jobicy', 'Jobicy', 'jobicy.com', 'https://jobicy.com/api/v2/remote-jobs?count=100',
+    'API notice in feed: credit Jobicy and send applicants to the original URL'),
+  publicFeed('remotive', 'Remotive', 'remotive.com', 'https://remotive.com/api/remote-jobs',
+    'API terms in feed: link back, mention Remotive, at most 4 fetches a day, never gate listings behind sign-up'),
   {
     id: 'bdjobs-tech',
     name: 'BDJobs Tech Category Feed',

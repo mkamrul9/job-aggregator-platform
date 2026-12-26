@@ -96,18 +96,16 @@ async function fetchUserEndpoint(
       : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
   const gatewayUrl = `${baseUrl}/api/v1/users${path}`;
 
+  // Only for local setups that run the user service without a gateway
+  const directBase = process.env.NEXT_PUBLIC_USER_SERVICE_URL;
+  if (!directBase) return fetch(gatewayUrl, init);
+
   try {
     const res = await fetch(gatewayUrl, init);
-    if (res.status !== 404) {
-      return res;
-    }
+    if (res.status !== 404) return res;
   } catch {
-    // Network error on relative URL, proceed to direct fallback
+    // Fall through to the direct address
   }
-
-  // Direct service fallback if gateway and rewrites are bypassed in custom local dev
-  const directBase =
-    process.env.NEXT_PUBLIC_USER_SERVICE_URL || 'http://localhost:3000';
   return fetch(`${directBase}/users${path}`, init);
 }
 
@@ -170,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (activeUidRef.current === currentUser.uid) {
         const msg = err instanceof Error ? err.message : String(err);
         console.error('[Auth Sync Error]', msg);
-        setError(`Account authenticated, but PostgreSQL sync failed: ${msg}. You can retry without re-authenticating.`);
+        setError(`You are signed in, but your account could not be loaded: ${msg}. You can try again without signing in.`);
         setStatus('SYNC_ERROR');
       }
       if (err instanceof BackendSyncError) {

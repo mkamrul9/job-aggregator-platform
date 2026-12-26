@@ -4,8 +4,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"sync"
 	"time"
 
@@ -18,6 +20,8 @@ type EventPublisher interface {
 	Publish(job DBJob) error // Legacy adapter for backward compatibility
 }
 
+const maxMessageBytes = 900_000
+
 // ---------------------------------------------------------
 // 1. KafkaPublisher: Publishes versioned SeekersEventEnvelope
 // ---------------------------------------------------------
@@ -29,12 +33,19 @@ type KafkaPublisher struct {
 func NewKafkaPublisher(broker string, topic string, legacyTopic string) *KafkaPublisher {
 	kp := &KafkaPublisher{
 		writer: &kafka.Writer{
-			Addr:         kafka.TCP(broker),
-			Topic:        topic,
-			Balancer:     &kafka.Hash{},
-			WriteTimeout: 10 * time.Second,
-			ReadTimeout:  10 * time.Second,
-			RequiredAcks: kafka.RequireOne,
+			Addr:     kafka.TCP(broker),
+			Topic:    topic,
+			Balancer: &kafka.Hash{},
+			// The library waits a full second for a batch to fill by default, which made
+			// every single-message publish take one second.
+			BatchTimeout: 10 * time.Millisecond,
+			// Below the broker's 1 MB message limit, which applies to a whole batch
+			BatchBytes:             maxMessageBytes,
+			Compression:            kafka.Gzip,
+			AllowAutoTopicCreation: true,
+			WriteTimeout:           10 * time.Second,
+			ReadTimeout:            10 * time.Second,
+			RequiredAcks:           kafka.RequireOne,
 		},
 	}
 	if legacyTopic != "" {
@@ -60,10 +71,15 @@ func (k *KafkaPublisher) Close() error {
 	return err
 }
 
-func (k *KafkaPublisher) PublishEnvelope(ctx context.Context, envelope SeekersEventEnvelope) error {
+// BatchPublisher is implemented by publishers that can send many events in one round trip
+type BatchPublisher interface {
+	PublishBatch(ctx context.Context, envelopes []SeekersEventEnvelope) error
+}
+
+func envelopeMessage(envelope SeekersEventEnvelope) (kafka.Message, error) {
 	envelopeJSON, err := json.Marshal(envelope)
 	if err != nil {
-		return fmt.Errorf("failed to marshal envelope: %w", err)
+		return kafka.Message{}, fmt.Errorf("failed to marshal envelope: %w", err)
 	}
 
 	// Key: source_url_hash ensures same vacancy maps to same partition
@@ -72,7 +88,7 @@ func (k *KafkaPublisher) PublishEnvelope(ctx context.Context, envelope SeekersEv
 		key = []byte(envelope.Payload.URL)
 	}
 
-	msg := kafka.Message{
+	return kafka.Message{
 		Key:   key,
 		Value: envelopeJSON,
 		Time:  time.Now(),
@@ -82,6 +98,77 @@ func (k *KafkaPublisher) PublishEnvelope(ctx context.Context, envelope SeekersEv
 			{Key: "producer", Value: []byte(envelope.Producer)},
 			{Key: "correlation_id", Value: []byte(envelope.CorrelationID)},
 		},
+	}, nil
+}
+
+// PublishBatch writes envelopes to the versioned topic in chunks. A chunk that fails does not hold
+// back the others: the source is reported as failed and collected again later.
+func (k *KafkaPublisher) PublishBatch(ctx context.Context, envelopes []SeekersEventEnvelope) error {
+	const chunk = 100
+	failed := 0
+	var firstErr error
+	for start := 0; start < len(envelopes); start += chunk {
+		end := min(start+chunk, len(envelopes))
+		msgs := make([]kafka.Message, 0, end-start)
+		for _, e := range envelopes[start:end] {
+			m, err := envelopeMessage(e)
+			if err != nil {
+				return err
+			}
+			if len(m.Value) > maxMessageBytes-10_000 {
+				log.Printf("Skipping %s: the listing is %d bytes, too large for Kafka", e.Payload.URL, len(m.Value))
+				continue
+			}
+			msgs = append(msgs, m)
+		}
+		if err := k.writeWithRetry(ctx, msgs); err != nil {
+			failed += len(msgs)
+			if firstErr == nil {
+				firstErr = err
+			}
+			if ctx.Err() != nil {
+				break
+			}
+		}
+	}
+	if firstErr != nil {
+		return fmt.Errorf("%d of %d events were not written to Kafka: %w", failed, len(envelopes), firstErr)
+	}
+	return nil
+}
+
+// writeWithRetry covers the short window in which a new topic exists but has no leader yet. Only the
+// messages that failed are sent again.
+func (k *KafkaPublisher) writeWithRetry(ctx context.Context, msgs []kafka.Message) error {
+	var err error
+	for attempt := 0; attempt < 5 && len(msgs) > 0; attempt++ {
+		if err = k.writer.WriteMessages(ctx, msgs...); err == nil {
+			return nil
+		}
+		var each kafka.WriteErrors
+		if errors.As(err, &each) && len(each) == len(msgs) {
+			var again []kafka.Message
+			for i, e := range each {
+				if e != nil {
+					again = append(again, msgs[i])
+					err = e // one reason is enough, not one per message
+				}
+			}
+			msgs = again
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * time.Second):
+		}
+	}
+	return err
+}
+
+func (k *KafkaPublisher) PublishEnvelope(ctx context.Context, envelope SeekersEventEnvelope) error {
+	msg, err := envelopeMessage(envelope)
+	if err != nil {
+		return err
 	}
 
 	if err := k.writer.WriteMessages(ctx, msg); err != nil {

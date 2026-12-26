@@ -664,7 +664,7 @@ The Python service uses **spaCy's PhraseMatcher**, which is an extremely fast al
 ```python
 # service-resume/main.py
 
-nlp = spacy.load("en_core_web_sm")  # Load the English NLP model
+nlp = spacy.blank("en")  # English tokenizer only; no model download needed
 matcher = PhraseMatcher(nlp.vocab, attr="LOWER")  # Case-insensitive
 
 TECH_SKILLS = [
@@ -1897,7 +1897,7 @@ The single source of truth for the PostgreSQL database schema. All tables, colum
 The FastAPI REST server. Starts with `uvicorn main:app`.
 
 **At startup (module load time):**
-1. Loads the spaCy English model: `nlp = spacy.load("en_core_web_sm")`
+1. Loads the spaCy English tokenizer: `nlp = spacy.blank("en")`
 2. Creates a `PhraseMatcher` instance
 3. Converts all strings in `TECH_SKILLS` list to spaCy Doc patterns
 4. Adds all patterns to the matcher under the label `"SKILLS"`

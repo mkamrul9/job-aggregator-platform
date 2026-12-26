@@ -340,6 +340,13 @@ All services should show status `running`:
 
 ---
 
+### 5. Deploy It for Real Users
+
+`docker-compose.yml` is for local development. For a public server with HTTPS, private databases and generated
+secrets, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
 ## 🌐 Accessing the Platform
 
 Once all containers are running, open your browser:

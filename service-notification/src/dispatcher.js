@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const { generateUnsubscribeToken } = require('./crypto');
+const { digestWindow } = require('./digest-window');
 const { renderAlertHtml, renderAlertText } = require('./templates');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -161,7 +162,7 @@ class DeliveryDispatcher {
         email,
         job: jobList[0],
         frequency: subscription.frequency,
-        windowKey: dateWindow,
+        ...digestWindow(subscription.frequency),
       });
       return {
         status: 'QUEUED_FOR_DIGEST',
@@ -242,10 +243,10 @@ class DeliveryDispatcher {
     const subject =
       jobList.length === 1
         ? `New Job Match: ${jobList[0].title} at ${jobList[0].company}`
-        : `Seekers Alert: ${jobList.length} new jobs matching ${querySubject}`;
+        : `Seekers Alert: ${Math.max(subscription.totalMatches || 0, jobList.length)} new jobs matching ${querySubject}`;
 
     const headers = {
-      'List-Unsubscribe': `<${unsubscribeUrl}>, <mailto:unsubscribe@seekers.work?subject=unsubscribe:${token}>`,
+      'List-Unsubscribe': `<${unsubscribeUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
       'X-Seekers-Delivery-Id': deliveryId,
       'X-Seekers-Subscription-Id': subscription.id,
@@ -257,7 +258,7 @@ class DeliveryDispatcher {
         const captured = this.store.recordCapturedEmail({
           id: deliveryId,
           to: email,
-          from: '"Seekers Job Alerts" <alerts@seekers.work>',
+          from: process.env.SMTP_FROM || '"Seekers Job Alerts" <alerts@seekers.work>',
           subject,
           text,
           html,

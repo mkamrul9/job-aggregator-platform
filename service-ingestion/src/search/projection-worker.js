@@ -7,7 +7,7 @@ const { indexJobToEs } = require('./elasticsearch');
  * Enforces search-side monotonic revision enforcement, safe lease claiming,
  * bounded exponential backoff, and optimistic concurrency control.
  */
-async function projectPendingJobs(jobsCollection, esClient, { batchSize = 50, targetIndex = null } = {}) {
+async function projectPendingJobs(jobsCollection, esClient, { batchSize = 50, targetIndex = null, graceMs = 0 } = {}) {
   if (!jobsCollection || !esClient) {
     return { attempted: 0, projected: 0, failed: 0, conflicts: 0 };
   }
@@ -28,6 +28,8 @@ async function projectPendingJobs(jobsCollection, esClient, { batchSize = 50, ta
       $or: [
         {
           projection_status: { $in: ['PENDING', 'FAILED'] },
+          // Jobs stored a moment ago are about to be indexed by the event consumer itself
+          ...(graceMs > 0 ? { ingested_at: { $not: { $gt: new Date(now.getTime() - graceMs) } } } : {}),
           $or: [
             { projection_next_attempt_at: { $exists: false } },
             { projection_next_attempt_at: { $lte: now } },
@@ -156,8 +158,8 @@ async function projectPendingJobs(jobsCollection, esClient, { batchSize = 50, ta
         }
       }
 
-      for (const job of jobsToProcess) {
-        await processJob(job);
+      for (let i = 0; i < jobsToProcess.length; i += 20) {
+        await Promise.all(jobsToProcess.slice(i, i + 20).map(processJob));
       }
     } else if (typeof jobsCollection.find === 'function') {
       // Fallback for mock environments
@@ -191,7 +193,7 @@ async function projectPendingJobs(jobsCollection, esClient, { batchSize = 50, ta
 /**
  * Starts a background projection outbox worker loop with bounded shutdown.
  */
-function startProjectionWorker(jobsCollection, esClient, { intervalMs = 10000, batchSize = 50, targetIndex = null } = {}) {
+function startProjectionWorker(jobsCollection, esClient, { intervalMs = 10000, batchSize = 50, targetIndex = null, graceMs = 0 } = {}) {
   let isRunning = false;
   let activeExecution = null;
   let isStopping = false;
@@ -200,7 +202,7 @@ function startProjectionWorker(jobsCollection, esClient, { intervalMs = 10000, b
     if (isRunning || isStopping) return;
     isRunning = true;
     try {
-      activeExecution = projectPendingJobs(jobsCollection, esClient, { batchSize, targetIndex });
+      activeExecution = projectPendingJobs(jobsCollection, esClient, { batchSize, targetIndex, graceMs });
       await activeExecution;
     } catch (err) {
       console.warn('⚠️ Projection worker tick error:', err.message);
@@ -223,7 +225,7 @@ function startProjectionWorker(jobsCollection, esClient, { intervalMs = 10000, b
         ]);
       }
     },
-    tickNow: () => projectPendingJobs(jobsCollection, esClient, { batchSize, targetIndex }),
+    tickNow: () => projectPendingJobs(jobsCollection, esClient, { batchSize, targetIndex, graceMs }),
   };
 }
 

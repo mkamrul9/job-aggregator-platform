@@ -457,13 +457,13 @@ func (m *MemorySchedulerStore) RecordOutcome(outcome RunOutcome) error {
 // 3. Durable Rate Limiter with Backoff and Jitter
 // -------------------------------------------------------------
 type RateLimiter struct {
-	interval    time.Duration
-	lastTick    time.Time
-	maxBurst    int
-	dailyLimit  int
-	dailyCount  int
-	dayEpoch    time.Time
-	mu          sync.Mutex
+	interval   time.Duration
+	lastTick   time.Time
+	maxBurst   int
+	dailyLimit int
+	dailyCount int
+	dayEpoch   time.Time
+	mu         sync.Mutex
 }
 
 func NewRateLimiter(reqPerSec float64) *RateLimiter {
@@ -498,7 +498,7 @@ func (r *RateLimiter) WaitWithJitter(ctx context.Context) error {
 	elapsed := now.Sub(r.lastTick)
 	if elapsed < r.interval {
 		sleepTime := r.interval - elapsed
-		jitter := time.Duration(rand.Int63n(int64(sleepTime / 5)))
+		jitter := time.Duration(rand.Int63n(int64(sleepTime/5) + 1))
 		totalWait := sleepTime + jitter
 
 		select {

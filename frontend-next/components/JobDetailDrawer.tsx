@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef } from 'react';
 import { JobDetail, JobSummary } from '../lib/mock-data';
-import { formatSalary, formatTimeAgo } from './JobCard';
+import { formatSalary, readable, formatTimeAgo } from '@/lib/format';
+import { sourceInfo } from '../lib/sources';
 
 export interface JobDetailDrawerProps {
   job: (JobDetail | JobSummary) | null;
@@ -15,6 +16,7 @@ export interface JobDetailDrawerProps {
   onTrackApplication: (job: JobDetail | JobSummary) => void;
   isAlreadyTracked: boolean;
   onReportListing: (job: JobDetail | JobSummary) => void;
+  onCheckResume?: (job: JobDetail) => void;
   isDemoMode?: boolean;
 }
 
@@ -29,6 +31,7 @@ export default function JobDetailDrawer({
   onTrackApplication,
   isAlreadyTracked,
   onReportListing,
+  onCheckResume,
   isDemoMode = false,
 }: JobDetailDrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -60,13 +63,14 @@ export default function JobDetailDrawer({
   const isAvailable = jobStatus === 'ACTIVE' && !isExpired && !isFlagged;
 
   const remoteLabel = {
-    FULLY_REMOTE: 'Fully Remote',
-    HYBRID: 'Hybrid Work (Dhaka)',
-    ON_SITE: 'On-Site Requirement',
-    UNSPECIFIED: 'Flexible Work Location',
+    FULLY_REMOTE: 'Remote',
+    HYBRID: 'Hybrid',
+    ON_SITE: 'On-site',
+    UNSPECIFIED: 'Not stated',
   }[job.remote_eligibility];
 
   const fullJob = job as Partial<JobDetail>;
+  const source = sourceInfo(job.source);
 
   return (
     <div
@@ -99,7 +103,7 @@ export default function JobDetailDrawer({
                 isExpired ? 'badge-danger' : isFlagged ? 'badge-warning' : 'badge-success'
               }`}
             >
-              {isExpired ? 'EXPIRED' : jobStatus} LISTING
+              {isExpired ? 'Closed' : isFlagged ? 'Under review' : 'Open'}
             </span>
             {job.is_synthetic && (
               <span className="badge badge-accent" title="Simulated listing for testing">
@@ -152,14 +156,14 @@ export default function JobDetailDrawer({
               style={{
                 padding: '0.75rem 1rem',
                 marginBottom: '1rem',
-                backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                border: '1px solid rgba(59, 130, 246, 0.3)',
+                backgroundColor: 'var(--seekers-info-dim)',
+                border: '1px solid var(--seekers-brand-border)',
                 borderRadius: 'var(--radius-sm)',
                 fontSize: '0.8125rem',
                 color: 'var(--seekers-text-primary)',
               }}
             >
-              🧪 <strong>Synthetic Demo Role:</strong> Listing for local test & verification.
+              This is a sample job, not a real one.
             </div>
           )}
 
@@ -169,14 +173,14 @@ export default function JobDetailDrawer({
               style={{
                 padding: '0.75rem 1rem',
                 marginBottom: '1rem',
-                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
+                backgroundColor: 'var(--seekers-warning-dim)',
+                border: '1px solid var(--seekers-warning-border)',
                 borderRadius: 'var(--radius-sm)',
                 fontSize: '0.8125rem',
-                color: 'var(--seekers-amber-400)',
+                color: 'var(--seekers-brand-strong)',
               }}
             >
-              ⚠️ <strong>Listing Flagged:</strong> This vacancy is under moderation. Outbound application redirection is suspended.
+              We are checking this listing, so you cannot apply from here right now.
             </div>
           )}
 
@@ -186,14 +190,14 @@ export default function JobDetailDrawer({
               style={{
                 padding: '0.75rem 1rem',
                 marginBottom: '1rem',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
+                backgroundColor: 'var(--seekers-danger-dim)',
+                border: '1px solid var(--seekers-danger-border)',
                 borderRadius: 'var(--radius-sm)',
                 fontSize: '0.8125rem',
                 color: 'var(--seekers-danger)',
               }}
             >
-              ⚠️ <strong>Listing Expired:</strong> This vacancy has closed or reached its deadline.
+              This job has closed.
             </div>
           )}
 
@@ -227,7 +231,7 @@ export default function JobDetailDrawer({
             <span>•</span>
             <span>{job.location}</span>
             <span>•</span>
-            <span style={{ color: 'var(--seekers-amber-400)', fontWeight: 600 }}>
+            <span style={{ color: 'var(--seekers-brand-strong)', fontWeight: 600 }}>
               {formatSalary(job.salary)}
             </span>
           </div>
@@ -236,7 +240,7 @@ export default function JobDetailDrawer({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
               gap: '0.75rem',
               padding: '1rem',
               backgroundColor: 'var(--seekers-bg-surface)',
@@ -247,7 +251,7 @@ export default function JobDetailDrawer({
           >
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)', marginBottom: '0.2rem' }}>
-                REMOTE POLICY
+                Workplace
               </div>
               <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
                 {remoteLabel}
@@ -255,33 +259,36 @@ export default function JobDetailDrawer({
             </div>
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)', marginBottom: '0.2rem' }}>
-                EMPLOYMENT TYPE
+                Job type
               </div>
               <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-                {job.job_type.replace('_', ' ')}
+                {job.job_type === 'UNSPECIFIED' ? 'Not stated' : readable(job.job_type)}
               </div>
             </div>
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)', marginBottom: '0.2rem' }}>
-                EXPERIENCE LEVEL
+                Experience
               </div>
               <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-                {job.seniority}
+                {job.seniority === 'UNSPECIFIED' ? 'Not stated' : readable(job.seniority)}
               </div>
             </div>
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)', marginBottom: '0.2rem' }}>
-                ORIGINAL SOURCE
+                Source
               </div>
               <div
                 style={{
                   fontSize: '0.875rem',
                   fontWeight: 600,
-                  color: 'var(--seekers-amber-400)',
-                  fontFamily: 'var(--font-mono)',
+                  color: 'var(--seekers-brand-strong)',
                 }}
               >
-                {job.source}
+                {source.url ? (
+                  <a href={source.url} target="_blank" rel="noopener">{source.name}</a>
+                ) : (
+                  source.name
+                )}
               </div>
             </div>
           </div>
@@ -293,21 +300,21 @@ export default function JobDetailDrawer({
               flexDirection: 'column',
               gap: '0.75rem',
               marginBottom: '1.5rem',
-              backgroundColor: '#131b2c',
-              border: '1px solid var(--seekers-amber-border)',
+              backgroundColor: 'var(--seekers-bg-surface)',
+              border: '1px solid var(--seekers-brand-border)',
               borderRadius: 'var(--radius-md)',
               padding: '1rem',
             }}
           >
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'grid', gap: '0.6rem' }}>
               {!isAvailable ? (
                 <button
                   type="button"
                   disabled
                   className="btn-primary"
-                  style={{ flex: 1, minWidth: '180px', opacity: 0.5, cursor: 'not-allowed' }}
+                  style={{ width: '100%', opacity: 0.5, cursor: 'not-allowed' }}
                 >
-                  {isExpired ? 'Vacancy Closed' : isFlagged ? 'Under Moderation' : 'Unavailable'}
+                  {isExpired ? 'This job has closed' : isFlagged ? 'Under review' : 'Unavailable'}
                 </button>
               ) : isDemoMode ? (
                 <a
@@ -315,10 +322,10 @@ export default function JobDetailDrawer({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-primary"
-                  style={{ flex: 1, minWidth: '180px' }}
+                  style={{ width: '100%', minHeight: '50px', fontSize: '1rem' }}
                   id="outbound-apply-btn"
                 >
-                  Apply on Source (Demo)
+                  Apply (demo)
                   <svg
                     width="15"
                     height="15"
@@ -340,10 +347,10 @@ export default function JobDetailDrawer({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-primary"
-                  style={{ flex: 1, minWidth: '180px' }}
+                  style={{ width: '100%', minHeight: '50px', fontSize: '1rem' }}
                   id="outbound-apply-btn"
                 >
-                  Apply on Source
+                  Apply now
                   <svg
                     width="15"
                     height="15"
@@ -361,50 +368,30 @@ export default function JobDetailDrawer({
                 </a>
               )}
 
-              {isDemoMode ? (
-                <span
-                  className="btn-secondary"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    opacity: 0.7,
-                    cursor: 'default',
-                  }}
-                  title="Demo mode: local simulated role"
+              <div className="action-row">
+                <button
+                  type="button"
+                  className={`btn-secondary ${isAlreadyTracked ? 'badge-success' : ''}`}
+                  onClick={() => onTrackApplication(job)}
+                  id="track-application-btn"
                 >
-                  Demo Mode
-                </span>
-              ) : (
-                <a
-                  href={`/jobs/${job.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-secondary"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', textDecoration: 'none' }}
-                  id="shareable-page-btn"
-                >
-                  Permalink ↗
-                </a>
-              )}
-
-              <button
-                type="button"
-                className={`btn-secondary ${isAlreadyTracked ? 'badge-success' : ''}`}
-                onClick={() => onTrackApplication(job)}
-                style={{ minWidth: '160px' }}
-                id="track-application-btn"
-              >
-                {isAlreadyTracked ? <>✓ Tracked in Workspace</> : <>+ Track Application</>}
-              </button>
+                  {isAlreadyTracked ? 'Tracked' : 'Track application'}
+                </button>
+                {onCheckResume && fullJob.description && (
+                  <button type="button" className="btn-secondary" onClick={() => onCheckResume(job as JobDetail)} id="check-resume-btn">
+                    Check my resume
+                  </button>
+                )}
+                {!isDemoMode && (
+                  <a href={`/jobs/${job.id}`} target="_blank" rel="noopener noreferrer" className="btn-secondary" id="shareable-page-btn">
+                    Open full page
+                  </a>
+                )}
+              </div>
             </div>
 
             <p style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)', lineHeight: 1.4, margin: 0 }}>
-              <strong>Notice:</strong> Seekers is an aggregator and is not affiliated with {job.company}. Clicking &quot;Apply on Source&quot; opens the original listing at{' '}
-              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--seekers-text-secondary)' }}>
-                {job.source}
-              </span>
-              . An outbound click is not a completed job application.
+              You apply on the original site, found through {source.name}. Seekers is not connected with the employer.
             </p>
           </div>
 
@@ -417,11 +404,9 @@ export default function JobDetailDrawer({
                   fontWeight: 600,
                   color: 'var(--seekers-text-secondary)',
                   marginBottom: '0.5rem',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
                 }}
               >
-                Required & Relevant Skills
+                Skills
               </h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
                 {job.skills.map((skill, i) => (
@@ -433,22 +418,22 @@ export default function JobDetailDrawer({
             </div>
           )}
 
-          {/* Role Overview */}
+          {/* About the job */}
           <div style={{ marginBottom: '1.5rem' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--seekers-text-primary)', marginBottom: '0.5rem' }}>
-              Role Overview
+              About the job
             </h3>
 
             {isLoadingDetail ? (
               <div style={{ padding: '1rem', color: 'var(--seekers-text-muted)', fontStyle: 'italic' }}>
-                Loading full role details...
+                Loading the description…
               </div>
             ) : detailError ? (
               <div
                 style={{
                   padding: '1rem',
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  backgroundColor: 'var(--seekers-danger-dim)',
+                  border: '1px solid var(--seekers-danger-border)',
                   borderRadius: 'var(--radius-sm)',
                   color: 'var(--seekers-danger)',
                   display: 'flex',
@@ -457,7 +442,7 @@ export default function JobDetailDrawer({
                   gap: '1rem',
                 }}
               >
-                <span>⚠️ {detailError}</span>
+                <span>{detailError}</span>
                 {onRetryDetail && (
                   <button
                     type="button"
@@ -475,7 +460,7 @@ export default function JobDetailDrawer({
               </p>
             ) : (
               <p style={{ color: 'var(--seekers-text-muted)', fontStyle: 'italic', fontSize: '0.875rem' }}>
-                Detailed description unavailable.
+                No description available.
               </p>
             )}
           </div>
@@ -484,7 +469,7 @@ export default function JobDetailDrawer({
           {fullJob.responsibilities && fullJob.responsibilities.length > 0 && (
             <div style={{ marginBottom: '1.5rem' }}>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--seekers-text-primary)', marginBottom: '0.5rem' }}>
-                Key Responsibilities
+                What you will do
               </h3>
               <ul style={{ paddingLeft: '1.25rem', color: 'var(--seekers-text-secondary)', lineHeight: 1.6 }}>
                 {fullJob.responsibilities.map((item, i) => (
@@ -500,7 +485,7 @@ export default function JobDetailDrawer({
           {fullJob.qualifications && fullJob.qualifications.length > 0 && (
             <div style={{ marginBottom: '1.5rem' }}>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--seekers-text-primary)', marginBottom: '0.5rem' }}>
-                Candidate Qualifications
+                What they look for
               </h3>
               <ul style={{ paddingLeft: '1.25rem', color: 'var(--seekers-text-secondary)', lineHeight: 1.6 }}>
                 {fullJob.qualifications.map((item, i) => (
@@ -534,7 +519,7 @@ export default function JobDetailDrawer({
               onClick={() => onReportListing(job)}
               style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem', minHeight: '30px' }}
             >
-              ⚑ Report this listing
+              Report this job
             </button>
           </div>
         </div>

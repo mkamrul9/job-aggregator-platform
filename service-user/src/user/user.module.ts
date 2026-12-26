@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { UserController } from './user.controller';
 import { ReportsController } from './reports.controller';
+import { InternalController } from './internal.controller';
 import { MetricsController } from './metrics.controller';
 import { UserService } from './user.service';
 import { UserRepository } from './user.repository';
@@ -43,7 +44,12 @@ const hasProto = existsSync(resolvedProtoPath);
         ]),
       ]
     : [],
-  controllers: [UserController, ReportsController, MetricsController],
+  controllers: [
+    UserController,
+    ReportsController,
+    MetricsController,
+    InternalController,
+  ],
   providers: [
     UserService,
     UserRepository,

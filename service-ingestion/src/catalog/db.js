@@ -53,14 +53,13 @@ async function ensureMongoIndexes(jobsCollection, deadLettersCollection = null) 
       { name: 'idx_jobs_status_salary_published_id' }
     );
 
-    // 7. Text search index on title, company, skills, description
-    await jobsCollection.createIndex(
-      { title: 'text', company: 'text', skills: 'text', description: 'text' },
-      {
-        name: 'idx_jobs_text_search',
-        weights: { title: 10, company: 5, skills: 3, description: 1 },
-      }
-    );
+    await jobsCollection.createIndex({ source: 1, status: 1, last_seen_at: 1 }, { name: 'idx_jobs_source_status_seen' });
+
+    // 7. Earlier versions kept a text index over the full descriptions. No query uses it (search is in
+    // Elasticsearch), and it made storing a job many times slower.
+    if (typeof jobsCollection.dropIndex === 'function') {
+      await jobsCollection.dropIndex('idx_jobs_text_search').catch(() => {}); // usually already gone
+    }
 
     // 8. Dead letters collection indexes
     if (deadLettersCollection) {
@@ -244,7 +243,9 @@ async function upsertJobDocument(jobsCollection, rawJob, options = {}) {
 
       // 3. Moderation Invariant: Never allow an automated crawler event to reactivate an EXPIRED, FLAGGED, or HIDDEN listing
       if (existing.status === 'EXPIRED' || existing.status === 'FLAGGED' || existing.status === 'HIDDEN') {
-        effectiveCanonical.status = existing.status;
+        // Exception: a listing we expired only because its source stopped showing it is back.
+        const reappeared = existing.status === 'EXPIRED' && existing.expired_reason === 'NOT_SEEN' && !isStale;
+        effectiveCanonical.status = reappeared ? 'ACTIVE' : existing.status;
       }
 
       // 4. Content change detection
@@ -291,6 +292,7 @@ async function upsertJobDocument(jobsCollection, rawJob, options = {}) {
           skills: isStale ? existing.skills : effectiveCanonical.skills,
           description: isStale ? existing.description : effectiveCanonical.description,
           status: effectiveCanonical.status,
+          ...(effectiveCanonical.status === 'ACTIVE' ? { expired_reason: null } : {}),
           published_at,
           last_seen_at: now,
           ingested_at: isChanged ? now : existing.ingested_at || now,

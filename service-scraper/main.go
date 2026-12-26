@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -27,7 +28,7 @@ func main() {
 	var (
 		modeFlag        = flag.String("mode", "", "Execution mode: 'cli' or 'daemon' (auto-detected if unset)")
 		sourceFlag      = flag.String("source", "", "Source connector ID (e.g., 'greenhouse-feed', 'lever-feed', 'all')")
-		limitFlag       = flag.Int("limit", 10, "Maximum number of jobs to collect per source")
+		limitFlag       = flag.Int("limit", 10, "Maximum number of jobs per source, or per company board (daemon default: COLLECT_LIMIT_PER_BOARD or 500)")
 		fixtureFlag     = flag.String("fixture", "", "Path to local JSON/HTML fixture file for offline execution")
 		formatFlag      = flag.String("format", "ndjson", "Output format: 'json' or 'ndjson'")
 		outputFlag      = flag.String("output", "", "Output destination: 'stdout', 'file', or 'kafka'")
@@ -81,10 +82,20 @@ func main() {
 		return
 	}
 
+	// The small CLI default is for trying a source by hand; the service collects full boards
+	daemonLimit := 500
+	if v, err := strconv.Atoi(os.Getenv("COLLECT_LIMIT_PER_BOARD")); err == nil && v > 0 {
+		daemonLimit = v
+	}
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "limit" {
+			daemonLimit = *limitFlag
+		}
+	})
 	runDaemon(daemonOptions{
 		concurrency: *concurrencyFlag,
 		stateDir:    *stateDirFlag,
-		limit:       *limitFlag,
+		limit:       daemonLimit,
 	})
 }
 
@@ -133,7 +144,7 @@ func runCLI(opts cliOptions) {
 		if kafkaBroker == "" {
 			kafkaBroker = "localhost:9092"
 		}
-		publisher = NewKafkaPublisher(kafkaBroker, "job.collected.v1", "jobs.new")
+		publisher = NewKafkaPublisher(kafkaBroker, "job.collected.v1", "")
 	} else {
 		// Default to stdout
 		publisher = NewStreamPublisher(os.Stdout, opts.format)
@@ -235,22 +246,8 @@ func runCLI(opts cliOptions) {
 }
 
 func collectFromSource(ctx context.Context, src SourceConfig, limit int, pub EventPublisher) (int, error) {
-	safeClient := NewSafeHTTPClient(time.Duration(src.TimeoutSeconds)*time.Second, src.ApprovedHosts)
-	rateLimiter := NewRateLimiter(src.FetchBudget.MaxRequestsPerSecond)
-
-	var conn Connector
-	switch src.Type {
-	case "json_api":
-		if src.ID == "lever-feed" {
-			conn = &LeverConnector{client: safeClient}
-		} else {
-			conn = &GreenhouseConnector{client: safeClient}
-		}
-	default:
-		conn = &GreenhouseConnector{client: safeClient}
-	}
-
-	if err := rateLimiter.WaitWithJitter(ctx); err != nil {
+	conn, err := NewConnector(src)
+	if err != nil {
 		return 0, err
 	}
 
@@ -260,16 +257,23 @@ func collectFromSource(ctx context.Context, src SourceConfig, limit int, pub Eve
 	}
 
 	correlationID := GenerateUUIDv4()
-	published := 0
+	envelopes := make([]SeekersEventEnvelope, 0, len(jobs))
 	for _, j := range jobs {
-		envelope := CreateEnvelope(j, correlationID)
-		if err := pub.PublishEnvelope(ctx, envelope); err != nil {
-			log.Printf("Failed to publish job %s: %v", j.SourceJobID, err)
-			return published, fmt.Errorf("publish failed for job %s: %w", j.SourceJobID, err)
+		envelopes = append(envelopes, CreateEnvelope(j, correlationID))
+	}
+	if batch, ok := pub.(BatchPublisher); ok {
+		if err := batch.PublishBatch(ctx, envelopes); err != nil {
+			return 0, err
+		}
+		return len(envelopes), nil
+	}
+	published := 0
+	for _, e := range envelopes {
+		if err := pub.PublishEnvelope(ctx, e); err != nil {
+			return published, fmt.Errorf("publish failed for job %s: %w", e.Payload.SourceJobID, err)
 		}
 		published++
 	}
-
 	return published, nil
 }
 
@@ -284,9 +288,10 @@ func runDaemon(opts daemonOptions) {
 		kafkaBroker = "kafka:9092"
 	}
 	topic := "job.collected.v1"
-	legacyTopic := "jobs.new"
 
-	publisher := NewKafkaPublisher(kafkaBroker, topic, legacyTopic)
+	// Only the versioned topic. The legacy "jobs.new" copy carried no location or structured
+	// fields, so ingesting it overwrote good records with blanks.
+	publisher := NewKafkaPublisher(kafkaBroker, topic, "")
 	defer publisher.Close()
 
 	store, err := NewFileSchedulerStore(opts.stateDir)
@@ -326,7 +331,6 @@ func runDaemon(opts daemonOptions) {
 
 func runCrawlCycle(ctx context.Context, store SchedulerStore, pub EventPublisher, workerID string, limit int, concurrency int) {
 	enabledSources := ListEnabledSources()
-	log.Printf("Starting scheduled collection cycle across %d enabled sources...", len(enabledSources))
 
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, concurrency)
@@ -334,6 +338,12 @@ func runCrawlCycle(ctx context.Context, store SchedulerStore, pub EventPublisher
 	for _, src := range enabledSources {
 		if src.Type == "fixture" {
 			continue // Skip test fixtures in daemon mode
+		}
+		cp, err := store.GetCheckpoint(src.ID)
+		if err != nil {
+			log.Printf("[%s] Checkpoint unreadable, collecting anyway: %v", src.ID, err)
+		} else if !isDue(src, cp, time.Now()) {
+			continue
 		}
 
 		select {
@@ -348,7 +358,7 @@ func runCrawlCycle(ctx context.Context, store SchedulerStore, pub EventPublisher
 			defer func() { <-sem }()
 
 			// 1. Try to claim durable lease
-			leaseDuration := 5 * time.Minute
+			leaseDuration := 20 * time.Minute
 			lease, claimed, err := store.ClaimLease(s.ID, workerID, leaseDuration)
 			if err != nil {
 				log.Printf("[%s] Error attempting to claim lease: %v", s.ID, err)
@@ -380,13 +390,30 @@ func runCrawlCycle(ctx context.Context, store SchedulerStore, pub EventPublisher
 
 			if err := store.RecordOutcome(outcome); err != nil {
 				log.Printf("[%s] RecordOutcome error: %v", s.ID, err)
-			}
-			if err := store.ReleaseLease(s.ID, workerID, lease.FenceToken); err != nil {
-				log.Printf("[%s] ReleaseLease error: %v", s.ID, err)
+				// Recording an outcome also frees the lease, so release it only when that failed
+				if err := store.ReleaseLease(s.ID, workerID, lease.FenceToken); err != nil {
+					log.Printf("[%s] ReleaseLease error: %v", s.ID, err)
+				}
 			}
 		}(src)
 	}
 
 	wg.Wait()
-	log.Printf("Scheduled collection cycle completed.")
+}
+
+const failureBackoff = 30 * time.Minute
+
+// isDue keeps each source to its own refresh interval, across restarts, and spaces out retries.
+func isDue(src SourceConfig, cp *Checkpoint, now time.Time) bool {
+	if cp == nil {
+		return true
+	}
+	if cp.Status == "FAILED" {
+		return now.Sub(cp.LastRunAt) >= failureBackoff
+	}
+	interval := time.Duration(src.IntervalMinutes) * time.Minute
+	if interval <= 0 {
+		interval = 6 * time.Hour
+	}
+	return now.Sub(cp.LastSuccessAt) >= interval
 }

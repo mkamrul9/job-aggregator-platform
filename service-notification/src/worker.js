@@ -13,11 +13,16 @@ class DurableNotificationWorker {
     dispatcher,
     userServiceUrl = process.env.USER_SERVICE_URL,
     intervalMs = 2000,
+    serviceKey = process.env.INTERNAL_SERVICE_KEY,
+    syncIntervalMs = 60000,
   }) {
     this.store = store;
     this.dispatcher = dispatcher;
     this.userServiceUrl = userServiceUrl;
     this.intervalMs = intervalMs;
+    this.serviceKey = serviceKey;
+    this.syncIntervalMs = syncIntervalMs;
+    this.nextSyncAt = 0;
     this.timer = null;
     this.isRunning = false;
     this.isProcessing = false;
@@ -51,11 +56,37 @@ class DurableNotificationWorker {
     if (this.isProcessing) return;
     this.isProcessing = true;
     try {
+      await this.syncAlerts();
       await this.processDueRetries();
       await this.processPendingSyncTasks();
       await this.processDueDigests();
     } finally {
       this.isProcessing = false;
+    }
+  }
+
+  /**
+   * Pulls the alerts candidates created in service-user, so they can be matched and emailed.
+   */
+  async syncAlerts() {
+    if (!this.userServiceUrl || !this.serviceKey || Date.now() < this.nextSyncAt) return;
+    this.nextSyncAt = Date.now() + this.syncIntervalMs;
+    try {
+      const alerts = [];
+      let after = '';
+      do {
+        const res = await fetch(`${this.userServiceUrl}/internal/alerts?after=${encodeURIComponent(after)}`, {
+          headers: { 'X-Service-Key': this.serviceKey },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const page = await res.json();
+        alerts.push(...page.items);
+        after = page.next || '';
+      } while (after);
+      this.store.syncSubscriptions(alerts);
+    } catch (err) {
+      console.warn('[NotificationWorker] Could not refresh alerts:', err.message);
     }
   }
 
@@ -123,13 +154,13 @@ class DurableNotificationWorker {
     }
   }
 
-  async processDueDigests() {
-    const pendingDigests = this.store.listPendingDigests();
+  async processDueDigests(now = new Date()) {
+    const pendingDigests = this.store.listPendingDigests().filter((d) => !d.dueAt || d.dueAt <= now.toISOString());
     for (const digest of pendingDigests) {
       const subscription = this.store.getSubscription(digest.subscriptionId);
       if (subscription && subscription.active && digest.jobs.length > 0) {
         await this.dispatcher.dispatchAlert({
-          subscription: { ...subscription, frequency: 'IMMEDIATE' }, // Flush buffered jobs
+          subscription: { ...subscription, frequency: 'IMMEDIATE', totalMatches: digest.totalMatches }, // Flush buffered jobs
           jobs: digest.jobs,
         });
       }

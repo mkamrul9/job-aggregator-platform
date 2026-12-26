@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Bookmark } from 'lucide-react';
 import { RecommendedJob, JobSummary } from '../lib/mock-data';
-import { formatSalary, formatTimeAgo } from './JobCard';
+import { formatSalary, formatTimeAgo, readable } from '@/lib/format';
 
 interface RecommendationsWorkspaceProps {
   recommendations: RecommendedJob[];
@@ -10,6 +11,7 @@ interface RecommendationsWorkspaceProps {
   isLoading: boolean;
   error: string | null;
   savedJobIds: Set<string>;
+  trackedJobIds: Set<string>;
   onToggleSave: (e: React.MouseEvent, job: JobSummary) => void;
   onTrackApplication: (job: JobSummary) => void;
   onSelectJob: (job: JobSummary) => void;
@@ -29,6 +31,7 @@ export default function RecommendationsWorkspace({
   isLoading,
   error,
   savedJobIds,
+  trackedJobIds,
   onToggleSave,
   onTrackApplication,
   onSelectJob,
@@ -93,19 +96,8 @@ export default function RecommendationsWorkspace({
                 color: 'var(--seekers-text-primary)',
               }}
             >
-              Recommended For You ({recommendations.length})
+              Jobs for you
             </h1>
-            <span
-              className="badge"
-              style={{
-                fontSize: '0.7rem',
-                backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                color: 'var(--seekers-primary)',
-                border: '1px solid rgba(59, 130, 246, 0.3)',
-              }}
-            >
-              Deterministic v1.0.0
-            </span>
           </div>
           <p
             style={{
@@ -114,8 +106,7 @@ export default function RecommendationsWorkspace({
               marginTop: '0.2rem',
             }}
           >
-            Personalized job recommendations grounded strictly in your reviewed
-            profile attributes and preferences.
+            Open jobs that fit the skills and preferences in your profile.
           </p>
         </div>
       </div>
@@ -131,10 +122,10 @@ export default function RecommendationsWorkspace({
             justifyContent: 'space-between',
             padding: '0.75rem 1rem',
             marginBottom: '1.25rem',
-            backgroundColor: 'rgba(30, 41, 59, 0.9)',
+            backgroundColor: 'var(--seekers-bg-surface)',
             border: '1px solid var(--seekers-border)',
             borderRadius: 'var(--radius-md)',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+            boxShadow: 'var(--shadow-md)',
           }}
         >
           <div style={{ fontSize: '0.875rem', color: 'var(--seekers-text-primary)' }}>
@@ -150,7 +141,7 @@ export default function RecommendationsWorkspace({
               fontWeight: 600,
             }}
           >
-            ↩ Undo Dismissal
+            Undo
           </button>
         </div>
       )}
@@ -167,7 +158,6 @@ export default function RecommendationsWorkspace({
             border: '1px solid var(--seekers-border)',
           }}
         >
-          <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🎯</div>
           <h2
             style={{
               fontSize: '1.2rem',
@@ -176,7 +166,7 @@ export default function RecommendationsWorkspace({
               marginBottom: '0.5rem',
             }}
           >
-            Personalized Job Matching
+            See jobs that fit you
           </h2>
           <p
             style={{
@@ -187,9 +177,7 @@ export default function RecommendationsWorkspace({
               lineHeight: 1.5,
             }}
           >
-            Sign in to receive transparent, explainable recommendations tailored to
-            your reviewed skills, seniority preferences, and compensation
-            constraints without black-box ML.
+            Sign in and add your skills. We will show jobs that match, and say why each one was picked.
           </p>
           <button
             type="button"
@@ -197,7 +185,7 @@ export default function RecommendationsWorkspace({
             onClick={onOpenAuth}
             style={{ minHeight: '44px', padding: '0 1.5rem' }}
           >
-            Sign In to Unlock Recommendations
+            Sign in
           </button>
         </div>
       )}
@@ -208,8 +196,8 @@ export default function RecommendationsWorkspace({
           style={{
             padding: '1rem 1.25rem',
             marginBottom: '1.5rem',
-            backgroundColor: 'rgba(245, 158, 11, 0.08)',
-            border: '1px solid rgba(245, 158, 11, 0.3)',
+            backgroundColor: 'var(--seekers-brand-soft)',
+            border: '1px solid var(--seekers-brand-border)',
             borderRadius: 'var(--radius-md)',
             display: 'flex',
             alignItems: 'center',
@@ -225,12 +213,12 @@ export default function RecommendationsWorkspace({
                 alignItems: 'center',
                 gap: '0.5rem',
                 fontWeight: 600,
-                color: 'var(--seekers-amber-400)',
+                color: 'var(--seekers-brand-strong)',
                 fontSize: '0.9rem',
                 marginBottom: '0.25rem',
               }}
             >
-              <span>💡</span> Cold-Start Mode: Profile Preferences Incomplete
+              Tell us about your skills
             </div>
             <p
               style={{
@@ -240,9 +228,7 @@ export default function RecommendationsWorkspace({
                 lineHeight: 1.4,
               }}
             >
-              Add your reviewed technical skills and desired role titles in your
-              Profile to unlock deterministic skill matching and precise scoring.
-              Active roles are shown below for exploration.
+              Add your skills and the job titles you want to your profile to get better matches. Until then, here are some open jobs.
             </p>
           </div>
           <button
@@ -256,7 +242,7 @@ export default function RecommendationsWorkspace({
               minHeight: '40px',
             }}
           >
-            Complete Profile & Skills ➔
+            Add my skills
           </button>
         </div>
       )}
@@ -275,7 +261,7 @@ export default function RecommendationsWorkspace({
             style={{ margin: '0 auto 1rem', width: '28px', height: '28px' }}
           />
           <p style={{ fontSize: '0.875rem' }}>
-            Evaluating deterministic candidate matches against active catalog...
+            Finding jobs that fit you…
           </p>
         </div>
       )}
@@ -286,8 +272,8 @@ export default function RecommendationsWorkspace({
           role="alert"
           style={{
             padding: '1rem 1.25rem',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
+            backgroundColor: 'var(--seekers-danger-dim)',
+            border: '1px solid var(--seekers-danger-border)',
             borderRadius: 'var(--radius-md)',
             color: 'var(--seekers-danger)',
             fontSize: '0.875rem',
@@ -311,7 +297,7 @@ export default function RecommendationsWorkspace({
                 fontWeight: 600,
               }}
             >
-              🔄 Retry
+              Try again
             </button>
           )}
         </div>
@@ -332,7 +318,6 @@ export default function RecommendationsWorkspace({
               border: '1px solid var(--seekers-border)',
             }}
           >
-            <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🔍</div>
             <h2
               style={{
                 fontSize: '1.2rem',
@@ -341,7 +326,7 @@ export default function RecommendationsWorkspace({
                 marginBottom: '0.5rem',
               }}
             >
-              No Matching Roles Found
+              No matching jobs right now
             </h2>
             <p
               style={{
@@ -351,8 +336,7 @@ export default function RecommendationsWorkspace({
                 margin: '0 auto 1.5rem',
               }}
             >
-              Your strict hard constraints (minimum salary, location, or remote
-              requirement) currently exclude all active listings in the catalog.
+              No open job meets your minimum salary, location and workplace choices. Loosen one of them to see more.
             </p>
             <button
               type="button"
@@ -360,7 +344,7 @@ export default function RecommendationsWorkspace({
               onClick={onGoToProfile}
               style={{ minHeight: '44px', padding: '0 1.5rem' }}
             >
-              Adjust Profile Preferences
+              Change my preferences
             </button>
           </div>
         )}
@@ -373,363 +357,60 @@ export default function RecommendationsWorkspace({
             const isReasonExpanded = expandedReasons.has(job.id);
             const reasons = job.match_reasons;
 
-            const scoreBadgeColor =
-              job.score >= 75
-                ? 'badge-success'
-                : job.score >= 50
-                  ? 'badge-seniority'
-                  : 'badge-amber';
-
             return (
-              <div
-                key={job.id}
-                className="job-card recommended-job-card"
-                style={{
-                  backgroundColor: 'var(--seekers-surface)',
-                  border: '1px solid var(--seekers-border)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '1.25rem',
-                  transition: 'border-color 0.2s, box-shadow 0.2s',
-                }}
-              >
-                {/* Top Row: Title, Company, Score Badge & Dismiss */}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    gap: '1rem',
-                  }}
-                >
-                  <div style={{ flex: 1 }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.6rem',
-                        flexWrap: 'wrap',
-                        marginBottom: '0.25rem',
-                      }}
-                    >
-                      <h2
-                        onClick={() => onSelectJob(job)}
-                        style={{
-                          fontSize: '1.125rem',
-                          fontWeight: 700,
-                          color: 'var(--seekers-text-primary)',
-                          cursor: 'pointer',
-                          margin: 0,
-                        }}
-                      >
-                        {job.title}
-                      </h2>
-                      <span
-                        className={`badge ${scoreBadgeColor}`}
-                        style={{
-                          fontWeight: 700,
-                          fontSize: '0.75rem',
-                          padding: '0.2rem 0.5rem',
-                        }}
-                        title={`Deterministic Match Score: ${job.score}/100`}
-                      >
-                        {job.score} Match
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '0.875rem',
-                        fontWeight: 600,
-                        color: 'var(--seekers-text-secondary)',
-                      }}
-                    >
-                      {job.company}
-                    </div>
+              <article key={job.id} className="job-card match-card">
+                <span className="company-mark" aria-hidden="true">{job.company.trim().charAt(0).toUpperCase() || '?'}</span>
+
+                <div className="job-card-body">
+                  <h2 className="job-card-title">
+                    <button type="button" onClick={() => onSelectJob(job)}>{job.title}</button>
+                  </h2>
+                  <p className="job-card-company"><strong>{job.company}</strong>{job.location ? ` · ${job.location}` : ''}</p>
+
+                  <div className="job-card-facts">
+                    {!isColdStart && <span className={`badge ${job.score >= 75 ? 'badge-success' : 'badge-accent'}`}>{job.score}% match</span>}
+                    {job.salary && <span className="badge badge-salary">{formatSalary(job.salary)}</span>}
+                    {job.remote_eligibility && job.remote_eligibility !== 'UNSPECIFIED' && (
+                      <span className="badge badge-remote">{job.remote_eligibility === 'FULLY_REMOTE' ? 'Remote' : readable(job.remote_eligibility)}</span>
+                    )}
+                    {job.seniority && job.seniority !== 'UNSPECIFIED' && <span className="badge badge-seniority">{readable(job.seniority)}</span>}
+                    {job.published_at && <span className="match-age">{formatTimeAgo(job.published_at)}</span>}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <button
-                      type="button"
-                      className="btn-icon"
-                      onClick={(e) => onToggleSave(e, job)}
-                      aria-label={isSaved ? 'Unsave job' : 'Save job'}
-                      title={isSaved ? 'Remove from saved' : 'Save for later'}
-                      style={{
-                        fontSize: '1.2rem',
-                        color: isSaved
-                          ? 'var(--seekers-amber-400)'
-                          : 'var(--seekers-text-muted)',
-                      }}
-                    >
-                      {isSaved ? '★' : '☆'}
+                  <div className="match-why">
+                    {!isColdStart && <p>{reasons.matched_skills?.length ? reasons.overall_summary : 'This job does not list any of your skills.'}</p>}
+                    <button type="button" className="link-btn" aria-expanded={isReasonExpanded} onClick={() => toggleReason(job.id)}>
+                      {isReasonExpanded ? 'Hide details' : 'Why this job?'}
                     </button>
-                    <button
-                      type="button"
-                      className="btn-icon"
-                      onClick={() => setDismissModalJob(job)}
-                      aria-label="Dismiss recommendation"
-                      title="Dismiss listing"
-                      style={{
-                        fontSize: '1rem',
-                        color: 'var(--seekers-text-muted)',
-                      }}
-                    >
-                      ✕
-                    </button>
+                    {isReasonExpanded && (
+                      <dl>
+                        <dt>Skills you have</dt>
+                        <dd>{reasons.matched_skills?.length ? reasons.matched_skills.join(', ') : 'None of the listed skills yet'}</dd>
+                        {reasons.missing_skills?.length > 0 && (<><dt>Also asked for</dt><dd>{reasons.missing_skills.join(', ')}</dd></>)}
+                        {reasons.location_reason && (<><dt>Location</dt><dd>{reasons.location_reason}</dd></>)}
+                        {reasons.seniority_reason && (<><dt>Level</dt><dd>{reasons.seniority_reason}</dd></>)}
+                        {reasons.compensation_reason && (<><dt>Salary</dt><dd>{reasons.compensation_reason}</dd></>)}
+                      </dl>
+                    )}
+                  </div>
+
+                  <div className="match-actions">
+                    <a href={`/api/v1/jobs/${job.id}/outbound`} target="_blank" rel="noopener noreferrer" className="btn btn-primary">Apply</a>
+                    <button type="button" className="btn btn-secondary" disabled={trackedJobIds.has(job.id)} onClick={() => onTrackApplication(job)}>{trackedJobIds.has(job.id) ? 'Tracked' : 'Track application'}</button>
+                    <button type="button" className="btn btn-ghost" onClick={() => setDismissModalJob(job)}>Not for me</button>
                   </div>
                 </div>
 
-                {/* Attributes Pills */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    flexWrap: 'wrap',
-                    marginTop: '0.75rem',
-                  }}
+                <button
+                  type="button"
+                  className={`btn-save-bookmark ${isSaved ? 'saved' : ''}`}
+                  onClick={(e) => onToggleSave(e, job)}
+                  aria-label={isSaved ? `Unsave ${job.title}` : `Save ${job.title}`}
+                  title={isSaved ? 'Saved' : 'Save job'}
                 >
-                  {job.location && (
-                    <span className="badge badge-location">
-                      📍 {job.location}
-                    </span>
-                  )}
-                  {job.remote_eligibility && (
-                    <span
-                      className={`badge ${
-                        job.remote_eligibility === 'FULLY_REMOTE'
-                          ? 'badge-remote'
-                          : job.remote_eligibility === 'HYBRID'
-                            ? 'badge-hybrid'
-                            : 'badge-onsite'
-                      }`}
-                    >
-                      {job.remote_eligibility.replace('_', ' ')}
-                    </span>
-                  )}
-                  {job.salary && (
-                    <span className="badge badge-salary">
-                      💰 {formatSalary(job.salary)}
-                    </span>
-                  )}
-                  {job.seniority && (
-                    <span className="badge badge-seniority">
-                      {job.seniority}
-                    </span>
-                  )}
-                  {job.published_at && (
-                    <span
-                      style={{
-                        fontSize: '0.75rem',
-                        color: 'var(--seekers-text-muted)',
-                        marginLeft: 'auto',
-                      }}
-                    >
-                      {formatTimeAgo(job.published_at)}
-                    </span>
-                  )}
-                </div>
-
-                {/* Grounded Explanation Preview */}
-                <div
-                  style={{
-                    marginTop: '0.85rem',
-                    padding: '0.75rem 1rem',
-                    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid rgba(255, 255, 255, 0.05)',
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => toggleReason(job.id)}
-                  >
-                    <div
-                      style={{
-                        fontSize: '0.8125rem',
-                        color: 'var(--seekers-text-primary)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                      }}
-                    >
-                      <span style={{ color: 'var(--seekers-primary)' }}>✦</span>
-                      <span>
-                        <strong>Why this role:</strong>{' '}
-                        {reasons.overall_summary || 'Deterministic profile match'}
-                      </span>
-                    </div>
-                    <span
-                      style={{
-                        fontSize: '0.75rem',
-                        color: 'var(--seekers-text-muted)',
-                        fontWeight: 600,
-                      }}
-                    >
-                      {isReasonExpanded ? 'Hide Details ▲' : 'Inspect Match ▼'}
-                    </span>
-                  </div>
-
-                  {/* Expanded Detailed Grounded Evidence */}
-                  {isReasonExpanded && (
-                    <div
-                      style={{
-                        marginTop: '0.75rem',
-                        paddingTop: '0.75rem',
-                        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.5rem',
-                        fontSize: '0.8125rem',
-                      }}
-                    >
-                      {/* Matched skills */}
-                      <div>
-                        <span
-                          style={{
-                            color: 'var(--seekers-text-muted)',
-                            marginRight: '0.5rem',
-                          }}
-                        >
-                          Matched Reviewed Skills:
-                        </span>
-                        {reasons.matched_skills &&
-                        reasons.matched_skills.length > 0 ? (
-                          reasons.matched_skills.map((s) => (
-                            <span
-                              key={s}
-                              className="badge badge-success"
-                              style={{
-                                marginRight: '0.35rem',
-                                fontSize: '0.72rem',
-                              }}
-                            >
-                              ✓ {s}
-                            </span>
-                          ))
-                        ) : (
-                          <span
-                            style={{
-                              color: 'var(--seekers-text-muted)',
-                              fontStyle: 'italic',
-                            }}
-                          >
-                            None overlapping
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Missing skills */}
-                      {reasons.missing_skills &&
-                        reasons.missing_skills.length > 0 && (
-                          <div>
-                            <span
-                              style={{
-                                color: 'var(--seekers-text-muted)',
-                                marginRight: '0.5rem',
-                              }}
-                            >
-                              Additional Role Skills:
-                            </span>
-                            {reasons.missing_skills.map((s) => (
-                              <span
-                                key={s}
-                                className="badge"
-                                style={{
-                                  marginRight: '0.35rem',
-                                  fontSize: '0.72rem',
-                                  backgroundColor: 'rgba(100, 116, 139, 0.15)',
-                                  color: 'var(--seekers-text-secondary)',
-                                }}
-                              >
-                                {s}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                      {/* Alignment reasons */}
-                      {reasons.location_reason && (
-                        <div>
-                          <span style={{ color: 'var(--seekers-text-muted)' }}>
-                            Location:
-                          </span>{' '}
-                          <span style={{ color: 'var(--seekers-text-secondary)' }}>
-                            {reasons.location_reason}
-                          </span>
-                        </div>
-                      )}
-
-                      {reasons.seniority_reason && (
-                        <div>
-                          <span style={{ color: 'var(--seekers-text-muted)' }}>
-                            Seniority:
-                          </span>{' '}
-                          <span style={{ color: 'var(--seekers-text-secondary)' }}>
-                            {reasons.seniority_reason}
-                          </span>
-                        </div>
-                      )}
-
-                      {reasons.compensation_reason && (
-                        <div>
-                          <span style={{ color: 'var(--seekers-text-muted)' }}>
-                            Compensation:
-                          </span>{' '}
-                          <span style={{ color: 'var(--seekers-text-secondary)' }}>
-                            {reasons.compensation_reason}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Bottom Actions */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-end',
-                    gap: '0.6rem',
-                    marginTop: '1rem',
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => onSelectJob(job)}
-                    style={{ fontSize: '0.8125rem', padding: '0.4rem 0.85rem' }}
-                  >
-                    View Details
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => onTrackApplication(job)}
-                    style={{ fontSize: '0.8125rem', padding: '0.4rem 0.85rem' }}
-                  >
-                    Track Application
-                  </button>
-                  <a
-                    href={`/api/v1/jobs/${job.id}/outbound`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-primary"
-                    style={{
-                      fontSize: '0.8125rem',
-                      padding: '0.4rem 0.85rem',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    Apply Outbound ↗
-                  </a>
-                </div>
-              </div>
+                  <Bookmark size={18} fill={isSaved ? 'currentColor' : 'none'} />
+                </button>
+              </article>
             );
           })}
         </div>
@@ -744,7 +425,7 @@ export default function RecommendationsWorkspace({
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.75)',
+            backgroundColor: 'rgba(29, 28, 25, 0.45)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -760,7 +441,7 @@ export default function RecommendationsWorkspace({
               maxWidth: '440px',
               width: '100%',
               padding: '1.5rem',
-              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
+              boxShadow: 'var(--shadow-md)',
             }}
           >
             <h3
@@ -772,7 +453,7 @@ export default function RecommendationsWorkspace({
                 marginBottom: '0.5rem',
               }}
             >
-              Dismiss Recommendation
+              Hide this job
             </h3>
             <p
               style={{
@@ -781,9 +462,7 @@ export default function RecommendationsWorkspace({
                 marginBottom: '1rem',
               }}
             >
-              Why are you dismissing <strong>{dismissModalJob.title}</strong>?
-              Your feedback refines recommendations without altering your reviewed
-              skills.
+              What is wrong with <strong>{dismissModalJob.title}</strong>? Your answer improves what we show you and does not change your profile.
             </p>
 
             <div
@@ -814,7 +493,7 @@ export default function RecommendationsWorkspace({
                     borderRadius: 'var(--radius-sm)',
                     backgroundColor:
                       selectedDismissReason === reason.id
-                        ? 'rgba(59, 130, 246, 0.12)'
+                        ? 'var(--seekers-info-dim)'
                         : 'transparent',
                   }}
                 >
@@ -851,7 +530,7 @@ export default function RecommendationsWorkspace({
                 onClick={handleConfirmDismiss}
                 style={{ padding: '0.4rem 0.9rem', fontSize: '0.85rem' }}
               >
-                Dismiss Listing
+                Hide job
               </button>
             </div>
           </div>

@@ -2,7 +2,7 @@
 
 // service-notification/index.js
 const express = require('express');
-const { Kafka } = require('kafkajs');
+const { Kafka, logLevel } = require('kafkajs');
 const nodemailer = require('nodemailer');
 const promClient = require('prom-client');
 const http = require('http');
@@ -14,14 +14,16 @@ const { evaluateJobMatch } = require('./src/matcher');
 const { createNotificationRouter } = require('./src/routes');
 const { verifyUnsubscribeToken, verifyCandidateSessionToken } = require('./src/crypto');
 const { DurableNotificationWorker } = require('./src/worker');
+const { processJobBatch } = require('./src/batch-matcher');
 
 const KAFKA_BROKER = process.env.KAFKA_BROKER || 'localhost:9092';
-const TOPIC = process.env.KAFKA_TOPIC || 'jobs.new';
+const TOPIC = process.env.KAFKA_TOPIC || 'job.ingested.v1';
 const PORT = process.env.PORT || 4000;
 const SOCKET_CORS_ORIGIN = (
   process.env.SOCKET_CORS_ORIGIN || 'http://localhost:4200,http://localhost:3003'
 ).split(',');
-const NOTIFICATION_MODE = (process.env.NOTIFICATION_MODE || 'CAPTURE').toUpperCase();
+// Without a mail server, alerts are kept in the local mailbox instead of being sent
+const NOTIFICATION_MODE = (process.env.NOTIFICATION_MODE || (process.env.SMTP_HOST ? 'SMTP' : 'CAPTURE')).toUpperCase();
 
 if (process.env.NODE_ENV === 'production') {
   if (!['CAPTURE', 'SMTP'].includes(NOTIFICATION_MODE)) {
@@ -60,10 +62,9 @@ function createTransporter() {
     return nodemailer.createTransport({
       host: process.env.SMTP_HOST,
       port: parseInt(process.env.SMTP_PORT, 10) || 587,
-      auth: {
-        user: process.env.SMTP_USER || '',
-        pass: process.env.SMTP_PASS || '',
-      },
+      secure: parseInt(process.env.SMTP_PORT, 10) === 465,
+      pool: true,
+      ...(process.env.SMTP_USER ? { auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' } } : {}),
     });
   }
   if (NOTIFICATION_MODE === 'SMTP' && process.env.NODE_ENV === 'production') {
@@ -256,6 +257,52 @@ async function processJobNotification(
 }
 
 /**
+ * Reads newly ingested jobs in batches, retrying until Kafka is reachable.
+ */
+function startAlertConsumer(io) {
+  const kafka = new Kafka({ clientId: 'notification-service', brokers: KAFKA_BROKER.split(','), logLevel: logLevel.WARN });
+  const consumer = kafka.consumer({ groupId: 'email-notification-group', sessionTimeout: 45000 });
+  const start = async () => {
+    try {
+      await consumer.connect();
+      await consumer.subscribe({ topic: TOPIC, fromBeginning: true });
+      await consumer.run({
+        eachBatchAutoResolve: false,
+        eachBatch: async ({ batch, heartbeat, isRunning, isStale, resolveOffset }) => {
+          for (let i = 0; i < batch.messages.length && isRunning() && !isStale(); i += 200) {
+            const messages = batch.messages.slice(i, i + 200);
+            const events = messages.flatMap((m) => {
+              try {
+                return [JSON.parse(m.value.toString())];
+              } catch {
+                return [];
+              }
+            });
+            await processJobBatch(events, { store: defaultStore, onEvaluated: (n) => evaluationsCounter.inc(n) });
+            // A crawl adds thousands of jobs; connected browsers only need a taste of what is new
+            for (const e of events.slice(0, 5)) {
+              const job = sanitizePublicJobData({ ...e.payload, id: e.payload?.job_id, url: e.payload?.canonical_url });
+              if (job) io.emit('live-job-feed', job);
+            }
+            resolveOffset(messages[messages.length - 1].offset);
+            await heartbeat();
+          }
+        },
+      });
+      console.log(`✅ Notification Service listening to: ${TOPIC}`);
+    } catch (err) {
+      console.error('❌ Kafka unavailable, retrying in 5s:', err.message);
+      setTimeout(start, 5000);
+    }
+  };
+  consumer.on(consumer.events.CRASH, ({ payload }) => {
+    if (!payload.restart) setTimeout(start, 5000);
+  });
+  start();
+  return consumer;
+}
+
+/**
  * Boots the server, Socket.io, and Kafka consumer.
  */
 async function startServer() {
@@ -362,46 +409,8 @@ async function startServer() {
   });
   worker.start();
 
-  const transporter = createTransporter();
-  const kafka = new Kafka({ clientId: 'notification-service', brokers: [KAFKA_BROKER] });
-  const consumer = kafka.consumer({ groupId: 'email-notification-group' });
-
-  let retries = 5;
-  while (retries > 0) {
-    try {
-      await consumer.connect();
-      break;
-    } catch (err) {
-      console.error(`❌ Kafka connection failed, retries left: ${retries}`, err);
-      retries -= 1;
-      if (retries === 0) {
-        console.warn('⚠️ Starting in standalone mode without Kafka consumer.');
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-    }
-  }
-
-  if (retries > 0) {
-    await consumer.subscribe({ topic: TOPIC, fromBeginning: false });
-    console.log(`✅ Notification Service listening to: ${TOPIC}`);
-
-    await consumer.run({
-      eachMessage: async ({ message }) => {
-        try {
-          await processJobNotification(message.value, {
-            io,
-            transporter,
-            counter: emailsSentCounter,
-            store: defaultStore,
-            dispatcher: defaultDispatcher,
-          });
-        } catch (err) {
-          console.error('❌ Error processing message:', err);
-        }
-      },
-    });
-  }
+  // The API (including unsubscribe links) must work even while Kafka is unreachable
+  const consumer = startAlertConsumer(io);
 
   server.listen(PORT, () => {
     console.log(`🚀 Notification Express server running on port ${PORT} [Mode: ${NOTIFICATION_MODE}]`);

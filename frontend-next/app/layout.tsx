@@ -1,9 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
+// Served from our own domain: the content security policy blocks other font hosts
+const body = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "Seekers — Tech Role Discovery Platform",
-  description: "Seekers is an engineering-first job aggregator platform connecting candidates to verified tech roles across South Asia and regional remote teams.",
+  title: "Seekers: tech jobs, resume checker and resume maker",
+  description: "Search tech jobs from company career pages and remote job boards, check how hiring software reads your resume, and make one it can read.",
 };
 
 export const viewport: Viewport = {
@@ -18,11 +23,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${body.variable} ${mono.variable}`}>
       <body>
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-amber-500 focus:text-slate-950 focus:font-semibold focus:rounded-md focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-amber-400"
+          className="skip-link"
         >
           Skip to main content
         </a>

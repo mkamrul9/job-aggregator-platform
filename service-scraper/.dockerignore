@@ -4,3 +4,6 @@
 !*.example
 .vscode
 service-scraper
+*.exe
+vendor
+data

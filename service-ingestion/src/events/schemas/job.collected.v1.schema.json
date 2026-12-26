@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.seekers.internal/contracts/events/job.collected.v1.schema.json",
+  "title": "JobCollectedV1Payload",
+  "description": "Payload emitted by service-scraper when a raw job listing is collected from an approved source.",
+  "type": "object",
+  "required": [
+    "source",
+    "source_job_id",
+    "url",
+    "source_url_hash",
+    "title",
+    "company",
+    "location",
+    "description",
+    "collected_at"
+  ],
+  "properties": {
+    "source": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "description": "Identifier of the source connector (e.g., greenhouse-feed, himalayas, jobicy)."
+    },
+    "source_job_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Unique listing identifier assigned by the originating source platform."
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Normalized canonical source URL to the original job posting."
+    },
+    "source_url_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 hash of the normalized canonical URL for deterministic deduplication."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200,
+      "description": "Job title as published by the employer."
+    },
+    "company": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150,
+      "description": "Hiring organization name."
+    },
+    "location": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 150,
+      "description": "Reported job location (e.g., 'Dhaka, Bangladesh', 'Chattogram', 'Remote')."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 10,
+      "description": "Clean extracted plain-text description of job responsibilities and qualifications."
+    },
+    "collected_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp recording when the crawler scraped the listing."
+    },
+    "raw_html": {
+      "type": "string",
+      "description": "Optional raw HTML snippet retained for debugging parser selector drift."
+    },
+    "published_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Since 1.1.0. Publication time reported by the source."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Since 1.1.0. Application deadline reported by the source."
+    },
+    "remote_eligibility": {
+      "type": "string",
+      "enum": [
+        "FULLY_REMOTE",
+        "HYBRID",
+        "ON_SITE",
+        "UNSPECIFIED"
+      ],
+      "description": "Since 1.1.0. Workplace arrangement classification."
+    },
+    "job_type": {
+      "type": "string",
+      "enum": [
+        "FULL_TIME",
+        "PART_TIME",
+        "CONTRACT",
+        "INTERNSHIP",
+        "UNSPECIFIED"
+      ],
+      "description": "Since 1.1.0. Employment type classification."
+    },
+    "seniority": {
+      "type": "string",
+      "enum": [
+        "ENTRY",
+        "MID",
+        "SENIOR",
+        "LEAD",
+        "EXECUTIVE",
+        "UNSPECIFIED"
+      ],
+      "description": "Since 1.1.0. Experience level classification."
+    },
+    "skills": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "description": "Since 1.1.0. Skills recognised in the listing text (vocabulary: contracts/skills.json)."
+    },
+    "salary": {
+      "type": "object",
+      "required": [
+        "currency",
+        "period"
+      ],
+      "properties": {
+        "currency": {
+          "type": "string",
+          "enum": [
+            "BDT",
+            "USD"
+          ],
+          "description": "ISO currency code."
+        },
+        "min": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Minimum reported compensation amount."
+        },
+        "max": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Maximum reported compensation amount."
+        },
+        "period": {
+          "type": "string",
+          "enum": [
+            "MONTHLY",
+            "YEARLY"
+          ],
+          "description": "Pay frequency interval."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Since 1.1.0. Reported pay, present only when currency and period are supported."
+    }
+  },
+  "additionalProperties": false
+}

@@ -376,6 +376,43 @@ export class UserController {
   }
 
   /**
+   * GET, PUT, DELETE /users/resume/draft
+   * The candidate's resume builder content.
+   */
+  @Get('resume/draft')
+  @UseGuards(FirebaseAuthGuard)
+  async getResumeDraft(@Req() request: AuthenticatedRequest) {
+    const uid = request.user?.uid;
+    if (!uid) {
+      throw new BadRequestException('User identification missing from token');
+    }
+    return this.userService.getResumeDraft(uid);
+  }
+
+  @Put('resume/draft')
+  @UseGuards(FirebaseAuthGuard)
+  async saveResumeDraft(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: { content?: unknown },
+  ) {
+    const uid = request.user?.uid;
+    if (!uid) {
+      throw new BadRequestException('User identification missing from token');
+    }
+    return this.userService.saveResumeDraft(uid, body?.content);
+  }
+
+  @Delete('resume/draft')
+  @UseGuards(FirebaseAuthGuard)
+  async deleteResumeDraft(@Req() request: AuthenticatedRequest) {
+    const uid = request.user?.uid;
+    if (!uid) {
+      throw new BadRequestException('User identification missing from token');
+    }
+    return this.userService.deleteResumeDraft(uid);
+  }
+
+  /**
    * DELETE /users/resume
    * Removes active resume document and deletes object from private storage.
    */

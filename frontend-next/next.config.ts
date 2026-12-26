@@ -11,7 +11,13 @@ const nextConfig: NextConfig = {
       process.env.USER_SERVICE_URL ||
       process.env.NEXT_PUBLIC_USER_SERVICE_URL ||
       'http://localhost:3000';
+    const resumeServiceUrl = process.env.RESUME_SERVICE_URL || 'http://localhost:8000';
+    // Used when there is no gateway in front. The gateway handles these paths in production.
     return [
+      {
+        source: '/api/v1/resume/:path*',
+        destination: `${resumeServiceUrl}/:path*`,
+      },
       {
         source: '/api/v1/users/:path*',
         destination: `${userServiceUrl}/users/:path*`,

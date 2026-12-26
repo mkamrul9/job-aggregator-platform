@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import type { DecodedIdToken } from 'firebase-admin/auth';
-import { getFirebaseAuth } from './firebase-admin.provider';
+import { TokenVerifier } from './token-verifier';
 
 export interface AuthenticatedRequest extends Request {
   user?: DecodedIdToken & {
@@ -18,6 +18,7 @@ export interface AuthenticatedRequest extends Request {
 @Injectable()
 export class FirebaseAuthGuard implements CanActivate {
   private readonly logger = new Logger(FirebaseAuthGuard.name);
+  private readonly verifier = new TokenVerifier();
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
@@ -43,9 +44,7 @@ export class FirebaseAuthGuard implements CanActivate {
     }
 
     try {
-      const auth = getFirebaseAuth();
-      // Verify token with revocation check
-      const decodedToken = await auth.verifyIdToken(token, true);
+      const decodedToken = await this.verifier.verify(token, request);
 
       // Attach decoded user token payload to request object
       request.user = decodedToken;
@@ -98,6 +97,7 @@ export class FirebaseAuthGuard implements CanActivate {
 @Injectable()
 export class OptionalFirebaseAuthGuard implements CanActivate {
   private readonly logger = new Logger(OptionalFirebaseAuthGuard.name);
+  private readonly verifier = new TokenVerifier();
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
@@ -124,8 +124,7 @@ export class OptionalFirebaseAuthGuard implements CanActivate {
     }
 
     try {
-      const auth = getFirebaseAuth();
-      const decodedToken = await auth.verifyIdToken(token, true);
+      const decodedToken = await this.verifier.verify(token, request);
       request.user = decodedToken;
       return true;
     } catch (err: unknown) {

@@ -235,6 +235,26 @@ function validateEventContracts() {
   }
 }
 
+// Services are built from their own directories, so they carry copies of shared contracts.
+function validatePackagedCopies() {
+  logInfo('Checking packaged schema and vocabulary copies for drift...');
+  const copies = [
+    ['contracts/events/envelope.schema.json', 'service-ingestion/src/events/schemas/envelope.schema.json'],
+    ['contracts/events/job.collected.v1.schema.json', 'service-ingestion/src/events/schemas/job.collected.v1.schema.json'],
+    ['contracts/skills.json', 'service-scraper/skills.json'],
+    ['contracts/skills.json', 'service-resume/skills.json'],
+  ];
+  const read = (rel) => JSON.stringify(JSON.parse(fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8')));
+  for (const [source, copy] of copies) {
+    try {
+      if (read(source) === read(copy)) logPass(`In sync: ${copy}`);
+      else logFail(`Drift detected in ${copy}`, `Copy ${source} over it`);
+    } catch (err) {
+      logFail(`Could not compare ${copy}`, err.message);
+    }
+  }
+}
+
 // -------------------------------------------------------------
 // 3. Validate OpenAPI 3.1 Specification
 // -------------------------------------------------------------
@@ -301,6 +321,7 @@ console.log('====================================================');
 
 validateProtobuf();
 validateEventContracts();
+validatePackagedCopies();
 validateOpenAPI();
 
 console.log('----------------------------------------------------');

@@ -105,7 +105,7 @@ function createJobsRouter({ jobsCollection, esClient }) {
     }
 
     try {
-      const job = await jobsCollection.findOne({ id });
+      const job = await jobsCollection.findOne({ id }, { projection: { description: 0 } });
       if (!job) {
         return res.status(404).type('application/problem+json').json(
           createProblemDetails({

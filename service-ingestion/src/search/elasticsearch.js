@@ -37,6 +37,7 @@ async function ensureEsIndex(client, targetIndex = null) {
         settings: {
           number_of_shards: 1,
           number_of_replicas: 0,
+          refresh_interval: '5s',
         },
         mappings: {
           properties: {
@@ -84,6 +85,56 @@ async function ensureEsIndex(client, targetIndex = null) {
   }
 }
 
+function revisionOf(job) {
+  return typeof job.revision === 'number' && Number.isInteger(job.revision) && job.revision > 0 ? job.revision : 1;
+}
+
+function toSearchDocument(job, revision) {
+  const iso = (v) => (v instanceof Date ? v.toISOString() : v);
+  return {
+    id: job.id,
+    canonical_url: job.canonical_url,
+    source: job.source,
+    title: job.title,
+    company: job.company,
+    description: job.description,
+    location: job.location,
+    remote_eligibility: job.remote_eligibility,
+    job_type: job.job_type,
+    seniority: job.seniority,
+    skills: Array.isArray(job.skills) ? job.skills : [],
+    salary: job.salary || null,
+    status: job.status,
+    published_at: iso(job.published_at),
+    ingested_at: iso(job.ingested_at),
+    revision,
+    is_synthetic: Boolean(job.is_synthetic),
+  };
+}
+
+/**
+ * Indexes many jobs in one request. Every write waits for the disk, so one request per job is slow.
+ * Returns the jobs the index now holds, at this revision or a newer one.
+ */
+async function bulkIndexJobs(client, jobs) {
+  if (!client || jobs.length === 0) return [];
+  const index = getEsIndex();
+  const res = await client.bulk({
+    operations: jobs.flatMap((job) => {
+      const revision = revisionOf(job);
+      return [
+        { index: { _index: index, _id: job.id, version: revision, version_type: 'external_gte' } },
+        toSearchDocument(job, revision),
+      ];
+    }),
+  });
+  const failed = res.items.filter((r) => r.index.error && r.index.status !== 409);
+  if (failed.length > 0) {
+    console.error(`⚠️ ${failed.length} of ${jobs.length} jobs were not indexed: ${failed[0].index.error.reason}`);
+  }
+  return jobs.filter((_, i) => !res.items[i].index.error || res.items[i].index.status === 409);
+}
+
 /**
  * Indexes or updates a canonical job into Elasticsearch with monotonic revision enforcement.
  * Prevents stale workers from overwriting newer documents in Elasticsearch.
@@ -91,9 +142,7 @@ async function ensureEsIndex(client, targetIndex = null) {
 async function indexJobToEs(client, job, targetIndex = null) {
   if (!client || !job) return { success: false, reason: 'Client or job missing' };
   const indexName = targetIndex || getEsIndex();
-  const revision = typeof job.revision === 'number' && Number.isInteger(job.revision) && job.revision > 0
-    ? job.revision
-    : 1;
+  const revision = revisionOf(job);
 
   try {
     const res = await client.index({
@@ -101,25 +150,7 @@ async function indexJobToEs(client, job, targetIndex = null) {
       id: job.id,
       version: revision,
       version_type: 'external_gte',
-      document: {
-        id: job.id,
-        canonical_url: job.canonical_url,
-        source: job.source,
-        title: job.title,
-        company: job.company,
-        description: job.description,
-        location: job.location,
-        remote_eligibility: job.remote_eligibility,
-        job_type: job.job_type,
-        seniority: job.seniority,
-        skills: Array.isArray(job.skills) ? job.skills : [],
-        salary: job.salary || null,
-        status: job.status,
-        published_at: job.published_at instanceof Date ? job.published_at.toISOString() : job.published_at,
-        ingested_at: job.ingested_at instanceof Date ? job.ingested_at.toISOString() : job.ingested_at,
-        revision: revision,
-        is_synthetic: Boolean(job.is_synthetic),
-      },
+      document: toSearchDocument(job, revision),
     });
     return { success: true, id: job.id, revision, version: res?._version ?? res?.body?._version ?? revision };
   } catch (err) {
@@ -167,11 +198,32 @@ async function searchJobsEs(client, params) {
 
   // 1. Keyword search (q)
   if (q) {
+    // Every word must match somewhere ("python developer" is not "python or developer").
+    // The second form tolerates typos, but ranks below exact words.
     mustClauses.push({
-      multi_match: {
-        query: q,
-        fields: ['title^3', 'company^2', 'skills^1.5', 'description'],
-        fuzziness: 'AUTO',
+      bool: {
+        should: [
+          {
+            multi_match: {
+              query: q,
+              type: 'cross_fields',
+              operator: 'and',
+              fields: ['title^6', 'company^3', 'location', 'description'],
+              boost: 3,
+            },
+          },
+          {
+            multi_match: {
+              query: q,
+              operator: 'and',
+              fields: ['title^3', 'company^2'],
+              fuzziness: 'AUTO',
+              prefix_length: 2,
+            },
+          },
+          { term: { skills: { value: q, case_insensitive: true, boost: 4 } } },
+        ],
+        minimum_should_match: 1,
       },
     });
   }
@@ -235,8 +287,10 @@ async function searchJobsEs(client, params) {
     ];
   }
 
-    const searchBody = {
+  const searchBody = {
     index: getEsIndex(),
+    // Summaries never show the description, which is most of each document
+    _source: { excludes: ['description'] },
     size: limit + 1,
     query: {
       bool: {
@@ -287,5 +341,6 @@ module.exports = {
   getEsIndex,
   ensureEsIndex,
   indexJobToEs,
+  bulkIndexJobs,
   searchJobsEs,
 };

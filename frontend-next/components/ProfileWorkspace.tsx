@@ -1,5 +1,6 @@
 'use client';
 
+import { User } from 'lucide-react';
 import React, { useState } from 'react';
 import { useAuth } from '../lib/auth-context';
 import ResumeUpload from './ResumeUpload';
@@ -66,12 +67,12 @@ export default function ProfileWorkspace({
           margin: '2rem auto',
         }}
       >
-        <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>👤</div>
+        <div className="empty-icon"><User size={26} aria-hidden="true" /></div>
         <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--seekers-text-primary)', marginBottom: '0.5rem' }}>
-          Candidate Profile & Persistence
+          Your profile
         </h2>
         <p style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-          Sign in with your Firebase candidate account to view and edit your profile attributes, skills, and job match preferences with durable PostgreSQL persistence.
+          Sign in to add your skills and job preferences. We use them to find jobs that fit you.
         </p>
         <button
           type="button"
@@ -79,7 +80,7 @@ export default function ProfileWorkspace({
           onClick={onOpenAuth}
           style={{ minHeight: '44px', padding: '0.5rem 1.5rem', justifyContent: 'center' }}
         >
-          Sign In or Register
+          Sign in or create an account
         </button>
       </div>
     );
@@ -87,8 +88,8 @@ export default function ProfileWorkspace({
 
   const activeProfile = profile || {
     id: 'guest',
-    name: 'Guest Candidate',
-    email: 'guest@example.com',
+    name: user?.displayName || '',
+    email: user?.email || '',
     title: '',
     skills: [],
     preferences: {
@@ -154,7 +155,7 @@ export default function ProfileWorkspace({
       setSuccessMsg(
         isDemo
           ? 'Demo profile updated in local memory.'
-          : 'Profile modifications saved to PostgreSQL database.',
+          : 'Your profile was saved.',
       );
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch (err: unknown) {
@@ -200,18 +201,18 @@ export default function ProfileWorkspace({
                 color: 'var(--seekers-text-primary)',
               }}
             >
-              Candidate Profile & Match Preferences
+              Your profile
             </h1>
             {isDemo && (
               <span className="demo-tag" style={{ fontSize: '0.7rem' }}>
-                DEMO PERSONA
+                Demo
               </span>
             )}
           </div>
           <p style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)' }}>
             {isDemo
-              ? 'Previewing synthetic candidate persona in portfolio demo mode.'
-              : 'Durable profile persisted in PostgreSQL; synchronized with Firebase Identity.'}
+              ? 'This is sample data. Nothing you change is saved.'
+              : 'We use this to find jobs that fit you.'}
           </p>
         </div>
 
@@ -222,7 +223,7 @@ export default function ProfileWorkspace({
             onClick={handleToggleEdit}
             disabled={saving}
           >
-            {isEditing ? 'Cancel Edit' : '✎ Edit Profile'}
+            {isEditing ? 'Cancel' : 'Edit profile'}
           </button>
           <button
             type="button"
@@ -230,7 +231,7 @@ export default function ProfileWorkspace({
             onClick={onOpenDataControl}
             style={{ fontSize: '0.8125rem' }}
           >
-            🔒 Privacy & Data
+            Privacy and data
           </button>
         </div>
       </div>
@@ -240,7 +241,7 @@ export default function ProfileWorkspace({
         <div
           style={{
             backgroundColor: 'var(--seekers-danger-dim)',
-            border: '1px solid rgba(239, 68, 68, 0.4)',
+            border: '1px solid var(--seekers-danger-border)',
             color: 'var(--seekers-danger)',
             padding: '0.75rem 1rem',
             borderRadius: 'var(--radius-sm)',
@@ -255,16 +256,16 @@ export default function ProfileWorkspace({
       {successMsg && (
         <div
           style={{
-            backgroundColor: 'var(--seekers-teal-dim)',
-            border: '1px solid rgba(14, 165, 233, 0.4)',
-            color: 'var(--seekers-teal-400)',
+            backgroundColor: 'var(--seekers-success-dim)',
+            border: '1px solid var(--seekers-brand-border)',
+            color: 'var(--seekers-success)',
             padding: '0.75rem 1rem',
             borderRadius: 'var(--radius-sm)',
             marginBottom: '1.25rem',
             fontSize: '0.8125rem',
           }}
         >
-          ✓ {successMsg}
+          {successMsg}
         </div>
       )}
 
@@ -277,12 +278,7 @@ export default function ProfileWorkspace({
       >
         {/* Left Column: Persona Details */}
         <div
-          style={{
-            backgroundColor: 'var(--seekers-bg-surface)',
-            border: '1px solid var(--seekers-border-subtle)',
-            borderRadius: 'var(--radius-md)',
-            padding: '1.25rem',
-          }}
+          className="panel"
         >
           <div
             style={{
@@ -295,7 +291,7 @@ export default function ProfileWorkspace({
             }}
           >
             <h2 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-              Candidate Identity
+              About you
             </h2>
             {user?.emailVerified ? (
               <span
@@ -304,13 +300,13 @@ export default function ProfileWorkspace({
                   alignItems: 'center',
                   gap: '0.25rem',
                   fontSize: '0.75rem',
-                  color: 'var(--seekers-teal-400)',
-                  backgroundColor: 'var(--seekers-teal-dim)',
+                  color: 'var(--seekers-success)',
+                  backgroundColor: 'var(--seekers-success-dim)',
                   padding: '0.2rem 0.5rem',
                   borderRadius: 'var(--radius-xs)',
                 }}
               >
-                ✓ Verified Email
+                Email verified
               </span>
             ) : !isDemo ? (
               <button
@@ -320,14 +316,14 @@ export default function ProfileWorkspace({
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: 'var(--seekers-amber-400)',
+                  color: 'var(--seekers-brand-strong)',
                   fontSize: '0.75rem',
                   textDecoration: 'underline',
                   cursor: 'pointer',
                   padding: 0,
                 }}
               >
-                {verificationSent ? 'Verification Sent' : '⚠ Send Verification Email'}
+                {verificationSent ? 'Verification Sent' : 'Verify my email'}
               </button>
             ) : null}
           </div>
@@ -336,7 +332,7 @@ export default function ProfileWorkspace({
             <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--seekers-text-secondary)', marginBottom: '0.35rem' }}>
-                  Full Name
+                  Full name
                 </label>
                 <input
                   type="text"
@@ -351,7 +347,7 @@ export default function ProfileWorkspace({
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--seekers-text-secondary)', marginBottom: '0.35rem' }}>
-                  Professional Title
+                  Job title
                 </label>
                 <input
                   type="text"
@@ -365,7 +361,7 @@ export default function ProfileWorkspace({
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--seekers-text-secondary)', marginBottom: '0.35rem' }}>
-                  Target Remote Policy
+                  Preferred workplace
                 </label>
                 <select
                   className="filter-select"
@@ -373,16 +369,16 @@ export default function ProfileWorkspace({
                   value={formData.remote}
                   onChange={(e) => setFormData({ ...formData, remote: e.target.value as 'UNSPECIFIED' | 'FULLY_REMOTE' | 'HYBRID' | 'ON_SITE' })}
                 >
-                  <option value="UNSPECIFIED">No Preference</option>
-                  <option value="FULLY_REMOTE">Fully Remote</option>
+                  <option value="UNSPECIFIED">No preference</option>
+                  <option value="FULLY_REMOTE">Remote</option>
                   <option value="HYBRID">Hybrid</option>
-                  <option value="ON_SITE">On-Site</option>
+                  <option value="ON_SITE">On-site</option>
                 </select>
               </div>
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--seekers-text-secondary)', marginBottom: '0.35rem' }}>
-                  Minimum Monthly Salary ({activeProfile.preferences?.currency || 'BDT'})
+                  Lowest monthly salary ({activeProfile.preferences?.currency || 'BDT'})
                 </label>
                 <input
                   type="number"
@@ -397,7 +393,7 @@ export default function ProfileWorkspace({
 
               <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
                 <button type="submit" className="btn-primary" disabled={saving}>
-                  {saving ? 'Saving to Database...' : 'Save Profile Changes'}
+                  {saving ? 'Saving…' : 'Save changes'}
                 </button>
                 <button
                   type="button"
@@ -414,43 +410,43 @@ export default function ProfileWorkspace({
               <div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>Name</span>
                 <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-                  {activeProfile.name || 'Not provided'}
+                  {activeProfile.name || user?.displayName || 'Not set'}
                 </div>
               </div>
 
               <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>Email Address</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>Email</span>
                 <div style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)' }}>
-                  {activeProfile.email || user?.email || 'N/A'}
+                  {activeProfile.email || user?.email || 'Not set'}
                 </div>
               </div>
 
               <div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>Title</span>
                 <div style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)' }}>
-                  {activeProfile.title || 'Software Engineer'}
+                  {activeProfile.title || 'Not set'}
                 </div>
               </div>
 
               <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>Remote Preference</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>Preferred workplace</span>
                 <div style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)' }}>
                   {activeProfile.preferences?.remote_preference === 'FULLY_REMOTE'
-                    ? 'Fully Remote'
+                    ? 'Remote'
                     : activeProfile.preferences?.remote_preference === 'HYBRID'
                       ? 'Hybrid'
                       : activeProfile.preferences?.remote_preference === 'ON_SITE'
-                        ? 'On-Site'
-                        : 'Any Remote Arrangement'}
+                        ? 'On-site'
+                        : 'No preference'}
                 </div>
               </div>
 
               <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>Target Compensation</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>Salary you want</span>
                 <div style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)' }}>
                   {activeProfile.preferences?.min_salary
                     ? `৳${activeProfile.preferences.min_salary.toLocaleString()} / month`
-                    : 'Open to negotiation'}
+                    : 'Not set'}
                 </div>
               </div>
             </div>
@@ -459,12 +455,7 @@ export default function ProfileWorkspace({
 
         {/* Right Column: Candidate-Managed Skills */}
         <div
-          style={{
-            backgroundColor: 'var(--seekers-bg-surface)',
-            border: '1px solid var(--seekers-border-subtle)',
-            borderRadius: 'var(--radius-md)',
-            padding: '1.25rem',
-          }}
+          className="panel"
         >
           <div
             style={{
@@ -478,10 +469,10 @@ export default function ProfileWorkspace({
           >
             <div>
               <h2 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--seekers-text-primary)' }}>
-                Candidate Skills & Competencies
+                Skills
               </h2>
               <p style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>
-                Curated skills used for personalized job matching.
+                We match these with the skills each job asks for.
               </p>
             </div>
             <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>
@@ -495,7 +486,7 @@ export default function ProfileWorkspace({
               type="text"
               className="filter-select"
               style={{ flex: 1 }}
-              placeholder="Add skill (e.g. Go, GraphQL, Docker)..."
+              placeholder="Add a skill, for example Docker"
               value={newSkill}
               onChange={(e) => setNewSkill(e.target.value)}
               disabled={saving}
@@ -506,12 +497,12 @@ export default function ProfileWorkspace({
               style={{ minHeight: '38px', padding: '0 0.85rem' }}
               disabled={saving}
             >
-              + Add
+              Add
             </button>
           </form>
 
           {/* Skill Tag Cloud */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', minHeight: '80px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', minHeight: '44px' }}>
             {activeProfile.skills && activeProfile.skills.length > 0 ? (
               activeProfile.skills.map((skill) => (
                 <span
@@ -549,7 +540,7 @@ export default function ProfileWorkspace({
               ))
             ) : (
               <p style={{ fontSize: '0.8125rem', color: 'var(--seekers-text-muted)' }}>
-                No skills added yet. Add your core programming languages, frameworks, and databases above.
+                No skills yet. Add the languages, tools and databases you know, or upload your resume.
               </p>
             )}
           </div>

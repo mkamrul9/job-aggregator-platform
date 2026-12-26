@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const MAX_DIGEST_JOBS = 25;
+
 class PersistenceCorruptionError extends Error {
   constructor(message, originalError, backupPath) {
     super(message);
@@ -64,6 +66,10 @@ class DurableNotificationStore {
       return this.state;
     }
 
+    // The file is only re-parsed when another process replaced it (writes are atomic renames)
+    const stamp = this._fileStamp();
+    if (stamp && stamp === this._loadedStamp) return this.state;
+
     try {
       const raw = fs.readFileSync(this.filePath, 'utf8');
       if (!raw.trim()) return this.state;
@@ -82,6 +88,7 @@ class DurableNotificationStore {
           sync_tasks: parsed.sync_tasks || {},
         };
         this.state = loaded;
+        this._loadedStamp = stamp;
         return loaded;
       }
       return this.state;
@@ -97,6 +104,15 @@ class DurableNotificationStore {
         err,
         backupPath
       );
+    }
+  }
+
+  _fileStamp() {
+    try {
+      const st = fs.statSync(this.filePath, { bigint: true });
+      return `${st.ino}:${st.size}:${st.mtimeNs}`;
+    } catch {
+      return null;
     }
   }
 
@@ -162,18 +178,20 @@ class DurableNotificationStore {
     try {
       // 1. Read fresh state from disk
       const diskState = this._readFromDiskDirectly();
+      this._loadedStamp = null; // if the mutation or write fails, the next read starts from disk
 
       // 2. Execute mutation on fresh disk state
       const result = mutatorFn(diskState);
 
       // 3. Atomically write updated diskState to temp file and rename
       const tempPath = `${this.filePath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-      const serialized = JSON.stringify(diskState, null, 2);
+      const serialized = JSON.stringify(diskState);
       fs.writeFileSync(tempPath, serialized, 'utf8');
       fs.renameSync(tempPath, this.filePath);
 
       // 4. Update memory reference
       this.state = diskState;
+      this._loadedStamp = this._fileStamp();
 
       return result;
     } finally {
@@ -491,6 +509,37 @@ class DurableNotificationStore {
     });
   }
 
+  /**
+   * Mirrors the alerts candidates manage in service-user. Alerts missing from the list were
+   * deleted or paused there. Writes only when something changed.
+   */
+  syncSubscriptions(alerts) {
+    const state = this._readState();
+    const incoming = new Map(alerts.map((a) => [a.id, a]));
+    const fields = ['candidate_id', 'email', 'email_verified', 'query', 'location', 'frequency', 'active', 'source_updated_at'];
+    const isResubscribed = (a) => {
+      const suppressed = this._readState().subscription_suppressions[a.id];
+      return Boolean(suppressed && a.source_updated_at > suppressed.createdAt);
+    };
+    const changed = alerts.filter((a) => {
+      const current = state.subscriptions[a.id];
+      return !current || isResubscribed(a) || fields.some((f) => (current[f] ?? null) !== (a[f] ?? null));
+    });
+    const removed = Object.values(state.subscriptions).filter((s) => s.origin === 'service-user' && !incoming.has(s.id));
+    if (changed.length === 0 && removed.length === 0) return { changed: 0, removed: 0 };
+
+    return this._withLock((fresh) => {
+      const now = new Date().toISOString();
+      for (const a of changed) {
+        // The candidate switched the alert back on after using an unsubscribe link
+        if (isResubscribed(a)) delete fresh.subscription_suppressions[a.id];
+        fresh.subscriptions[a.id] = { createdAt: now, ...fresh.subscriptions[a.id], ...a, origin: 'service-user', updatedAt: now };
+      }
+      for (const s of removed) delete fresh.subscriptions[s.id];
+      return { changed: changed.length, removed: removed.length };
+    });
+  }
+
   getSubscription(id) {
     const state = this._readState();
     return state.subscriptions[id] || null;
@@ -518,7 +567,40 @@ class DurableNotificationStore {
 
   // ─── DIGEST MANAGEMENT ──────────────────────────────────────────────────────
 
-  addPendingDigestJob({ subscriptionId, candidateId, email, job, frequency = 'DAILY', windowKey }) {
+  /**
+   * Records the outcome of matching one batch of jobs in a single write.
+   */
+  applyMatchBatch({ eventIds = [], digestEntries = [] }) {
+    if (eventIds.length === 0 && digestEntries.length === 0) return;
+    this._withLock((state) => {
+      const now = new Date().toISOString();
+      for (const { subscription, job, windowKey, dueAt } of digestEntries) {
+        const key = `${subscription.id}:${windowKey}`;
+        const digest = (state.digests[key] ||= {
+          subscriptionId: subscription.id,
+          candidateId: subscription.candidate_id,
+          email: subscription.email,
+          frequency: subscription.frequency,
+          windowKey,
+          dueAt,
+          jobs: [],
+          totalMatches: 0,
+          createdAt: now,
+        });
+        if (digest.jobs.some((j) => j.id === job.id)) continue;
+        digest.totalMatches = (digest.totalMatches || 0) + 1;
+        if (digest.jobs.length < MAX_DIGEST_JOBS) digest.jobs.push(job);
+        digest.updatedAt = now;
+      }
+      for (const eventId of eventIds) {
+        state.event_receipts[eventId] = { eventId, eventType: 'job.ingested.v1', status: 'PROCESSED', receivedAt: now };
+      }
+      const receipts = Object.keys(state.event_receipts);
+      for (const k of receipts.slice(0, Math.max(0, receipts.length - 10000))) delete state.event_receipts[k];
+    });
+  }
+
+  addPendingDigestJob({ subscriptionId, candidateId, email, job, frequency = 'DAILY', windowKey, dueAt = null }) {
     return this._withLock((state) => {
       if (!state.digests) state.digests = {};
       const key = `${subscriptionId}:${windowKey}`;
@@ -529,6 +611,7 @@ class DurableNotificationStore {
           email,
           frequency,
           windowKey,
+          dueAt,
           jobs: [],
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),

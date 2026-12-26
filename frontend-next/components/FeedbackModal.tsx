@@ -173,7 +173,7 @@ export default function FeedbackModal({
             style={{
               padding: '1.5rem 1rem',
               textAlign: 'center',
-              backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              backgroundColor: 'var(--seekers-success-dim)',
               border: '1px solid var(--seekers-success)',
               borderRadius: 'var(--radius-md)',
               color: 'var(--seekers-text-primary)',
@@ -183,10 +183,10 @@ export default function FeedbackModal({
               ✓
             </div>
             <div style={{ fontWeight: 700, fontSize: '1.1rem', marginBottom: '0.25rem' }}>
-              Report Received
+              Thank you
             </div>
             <div style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)', marginBottom: '1rem' }}>
-              Your issue report has been recorded and queued for operator triage.
+              We received your report and will look at it.
             </div>
             <div
               style={{
@@ -198,7 +198,7 @@ export default function FeedbackModal({
                 fontFamily: 'monospace',
                 fontSize: '0.95rem',
                 fontWeight: 600,
-                color: 'var(--seekers-amber)',
+                color: 'var(--seekers-brand)',
                 marginBottom: '1.25rem',
               }}
             >
@@ -231,9 +231,9 @@ export default function FeedbackModal({
             {errorMessage && (
               <div
                 style={{
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid #ef4444',
-                  color: '#f87171',
+                  backgroundColor: 'var(--seekers-danger-dim)',
+                  border: '1px solid var(--seekers-danger)',
+                  color: 'var(--seekers-danger)',
                   padding: '0.65rem 0.85rem',
                   borderRadius: 'var(--radius-sm)',
                   fontSize: '0.8125rem',
@@ -246,7 +246,7 @@ export default function FeedbackModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="feedback-type">
-                Issue Classification
+                What is it about?
               </label>
               <select
                 ref={firstInputRef}
@@ -255,23 +255,23 @@ export default function FeedbackModal({
                 value={reportType}
                 onChange={(e) => setReportType(e.target.value)}
               >
-                <option value="EXPIRED_LISTING">Expired Listing / Role Closed</option>
-                <option value="BROKEN_LINK">Broken Outbound Link</option>
-                <option value="INCORRECT_DATA">Incorrect Salary or Requirement Details</option>
-                <option value="SPAM">Duplicate or Suspicious Job Post</option>
-                <option value="OTHER">General Platform Feedback</option>
+                <option value="EXPIRED_LISTING">The job is closed</option>
+                <option value="BROKEN_LINK">The link does not work</option>
+                <option value="INCORRECT_DATA">Wrong details</option>
+                <option value="SPAM">Duplicate or suspicious job</option>
+                <option value="OTHER">Something else</option>
               </select>
             </div>
 
             <div className="form-group">
               <label className="form-label" htmlFor="feedback-desc">
-                Description of the Issue
+                Details
               </label>
               <textarea
                 id="feedback-desc"
                 className="input-text"
                 rows={4}
-                placeholder="Please describe what is incorrect or what went wrong (minimum 5 characters)..."
+                placeholder="Tell us what is wrong"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
@@ -280,7 +280,7 @@ export default function FeedbackModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="feedback-email">
-                Contact Email (Optional)
+                Your email (optional)
               </label>
               <input
                 id="feedback-email"

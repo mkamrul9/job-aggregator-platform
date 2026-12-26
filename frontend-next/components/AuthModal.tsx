@@ -55,7 +55,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     setLocalError('');
     try {
       await retrySync();
-      setSuccessMsg('Database synchronization succeeded! Loading workspace...');
+      setSuccessMsg('Your account is ready.');
       setTimeout(() => {
         onClose();
       }, 700);
@@ -102,13 +102,13 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     try {
       if (tab === 'signin') {
         await signIn(email, password);
-        setSuccessMsg('Session authenticated and workspace loaded!');
+        setSuccessMsg('You are signed in.');
       } else {
         const res = await signUp(email, password, name || 'New Candidate');
         if (res.emailVerificationSent) {
-          setSuccessMsg('Account registered and synchronized! Verification email sent.');
+          setSuccessMsg('Your account is ready. Check your email to verify your address.');
         } else {
-          setSuccessMsg('Account registered and synchronized! (Verification email dispatch deferred in current environment).');
+          setSuccessMsg('Your account is ready. We could not send the verification email yet; you can send it again from your profile.');
         }
       }
       setTimeout(() => {
@@ -117,7 +117,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     } catch (err: unknown) {
       if (err instanceof BackendSyncError || (err as { name?: string })?.name === 'BackendSyncError') {
         setLocalError(
-          `Authenticated with credentials, but database profile synchronization failed: ${(err as Error).message}. Your session is active; you can retry synchronization below without re-entering credentials.`
+          `You are signed in, but your account could not be loaded: ${(err as Error).message}. Try again below; you do not need to type your password again.`
         );
       } else {
         const msg = err instanceof Error ? err.message : String(err);
@@ -167,9 +167,9 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               }}
             >
               {tab === 'signin'
-                ? 'Candidate Sign In'
+                ? 'Sign in'
                 : tab === 'register'
-                  ? 'Create Candidate Account'
+                  ? 'Create your account'
                   : 'Reset Password'}
             </h2>
           </div>
@@ -188,9 +188,9 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         {/* Real Auth Status Pill */}
         <div
           style={{
-            backgroundColor: isEmulator ? '#064e3b' : '#131b2c',
+            backgroundColor: isEmulator ? 'var(--seekers-success-dim)' : 'var(--seekers-bg-surface)',
             border: isEmulator
-              ? '1px solid rgba(16, 185, 129, 0.4)'
+              ? '1px solid var(--seekers-success-border)'
               : '1px solid var(--seekers-border-subtle)',
             borderRadius: 'var(--radius-sm)',
             padding: '0.65rem 0.85rem',
@@ -202,13 +202,11 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         >
           {isEmulator ? (
             <span>
-              <strong style={{ color: '#34d399' }}>Firebase Auth Emulator Active:</strong> Local
-              development mode connected to port 9099. Real authentication with PostgreSQL persistence.
+              <strong style={{ color: 'var(--seekers-success)' }}>Test sign-in:</strong> local development accounts only.
             </span>
           ) : (
             <span>
-              <strong style={{ color: 'var(--seekers-teal-400)' }}>Production Firebase Identity:</strong>{' '}
-              Authenticates with Firebase and idempotently synchronizes profile to PostgreSQL.
+              An account lets you save jobs, track applications and get alerts.
             </span>
           )}
         </div>
@@ -242,7 +240,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               setSuccessMsg('');
             }}
           >
-            Sign In
+            Sign in
           </button>
           <button
             type="button"
@@ -263,7 +261,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               setSuccessMsg('');
             }}
           >
-            Create Account
+            Create account
           </button>
           <button
             type="button"
@@ -288,7 +286,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
           </button>
         </div>
 
-        {/* Quick Fill Helper */}
+        {isEmulator && (
         <div
           style={{
             display: 'flex',
@@ -298,7 +296,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
           }}
         >
           <span style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}>
-            Need testing credentials?
+            Need a test account?
           </span>
           <button
             type="button"
@@ -306,23 +304,24 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
             style={{
               background: 'none',
               border: 'none',
-              color: 'var(--seekers-teal-400)',
+              color: 'var(--seekers-success)',
               fontSize: '0.75rem',
               cursor: 'pointer',
               textDecoration: 'underline',
               padding: 0,
             }}
           >
-            Quick-fill credentials
+            Fill one in
           </button>
         </div>
+        )}
 
         {/* Error / Success Banners */}
         {localError && (
           <div
             style={{
               backgroundColor: 'var(--seekers-danger-dim)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
+              border: '1px solid var(--seekers-danger-border)',
               color: 'var(--seekers-danger)',
               padding: '0.65rem 0.85rem',
               borderRadius: 'var(--radius-sm)',
@@ -339,7 +338,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   onClick={handleRetrySync}
                   disabled={loading}
                   style={{
-                    backgroundColor: 'var(--seekers-teal-500)',
+                    backgroundColor: 'var(--seekers-success)',
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: 'var(--radius-xs)',
@@ -350,7 +349,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     opacity: loading ? 0.7 : 1,
                   }}
                 >
-                  {loading ? 'Retrying Synchronization...' : '↻ Retry Database Synchronization'}
+                  {loading ? 'Trying again…' : 'Try again'}
                 </button>
               </div>
             )}
@@ -360,9 +359,9 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         {successMsg && (
           <div
             style={{
-              backgroundColor: 'var(--seekers-teal-dim)',
-              border: '1px solid rgba(14, 165, 233, 0.4)',
-              color: 'var(--seekers-teal-400)',
+              backgroundColor: 'var(--seekers-success-dim)',
+              border: '1px solid var(--seekers-brand-border)',
+              color: 'var(--seekers-success)',
               padding: '0.65rem 0.85rem',
               borderRadius: 'var(--radius-sm)',
               fontSize: '0.8125rem',
@@ -388,7 +387,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   marginBottom: '0.35rem',
                 }}
               >
-                Full Name
+                Full name
               </label>
               <input
                 id="auth-name-input"
@@ -415,7 +414,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 marginBottom: '0.35rem',
               }}
             >
-              Candidate Email
+              Email
             </label>
             <input
               ref={emailInputRef}
@@ -491,13 +490,13 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
             disabled={loading}
           >
             {loading ? (
-              <span>Authenticating...</span>
+              <span>One moment…</span>
             ) : tab === 'signin' ? (
-              'Sign In with Firebase'
+              'Sign in'
             ) : tab === 'register' ? (
-              'Register & Sync Profile'
+              'Create account'
             ) : (
-              'Send Password Reset Link'
+              'Send reset link'
             )}
           </button>
         </form>
@@ -518,7 +517,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               marginBottom: '0.65rem',
             }}
           >
-            Prefer to explore without creating a real account?
+            Just looking around?
           </p>
           <button
             type="button"
@@ -528,11 +527,11 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               width: '100%',
               justifyContent: 'center',
               fontSize: '0.8125rem',
-              borderColor: 'var(--seekers-amber-border)',
-              color: 'var(--seekers-amber-400)',
+              borderColor: 'var(--seekers-brand-border)',
+              color: 'var(--seekers-brand-strong)',
             }}
           >
-            🚀 Explore Portfolio Demo (Farhan Ahmed - Synthetic Data)
+            Try the demo with sample data
           </button>
         </div>
       </div>

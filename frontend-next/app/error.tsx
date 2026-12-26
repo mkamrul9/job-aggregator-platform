@@ -1,5 +1,6 @@
 'use client';
 
+import { TriangleAlert } from 'lucide-react';
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 
@@ -36,10 +37,10 @@ export default function RootError({
           borderRadius: 'var(--radius-lg)',
           padding: '2.5rem',
           textAlign: 'center',
-          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.4)',
+          boxShadow: 'var(--shadow-md)',
         }}
       >
-        <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>⚠️</div>
+        <div className="empty-icon"><TriangleAlert size={26} aria-hidden="true" /></div>
         <h1
           style={{
             fontSize: '1.5rem',
@@ -48,7 +49,7 @@ export default function RootError({
             marginBottom: '0.75rem',
           }}
         >
-          Something Went Wrong
+          Something went wrong
         </h1>
         <p
           style={{
@@ -58,8 +59,7 @@ export default function RootError({
             marginBottom: '1.5rem',
           }}
         >
-          An unexpected error occurred while loading this page. Our telemetry has
-          captured the incident details.
+          This page could not be loaded. Please try again.
         </p>
         <div
           style={{
@@ -75,7 +75,7 @@ export default function RootError({
             className="btn-primary"
             style={{ fontWeight: 600, cursor: 'pointer' }}
           >
-            Try Again
+            Try again
           </button>
           <Link
             href="/"
@@ -88,7 +88,7 @@ export default function RootError({
               fontWeight: 600,
             }}
           >
-            ← Return to Search
+            Back to jobs
           </Link>
         </div>
       </div>

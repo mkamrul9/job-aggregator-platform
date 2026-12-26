@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { Bookmark, MapPin, Search, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import PageOutline from '@/components/PageOutline';
 import Navbar, { ActiveTab } from '../components/Navbar';
 import JobCard from '../components/JobCard';
 import JobDetailDrawer from '../components/JobDetailDrawer';
@@ -9,6 +11,8 @@ import MobileFilterSheet, { FilterState } from '../components/MobileFilterSheet'
 import ApplicationsWorkspace from '../components/ApplicationsWorkspace';
 import AlertsWorkspace from '../components/AlertsWorkspace';
 import ProfileWorkspace from '../components/ProfileWorkspace';
+import ResumeStudio, { StudioJob } from '../components/ResumeStudio';
+import LocationInput from '../components/LocationInput';
 import RecommendationsWorkspace from '../components/RecommendationsWorkspace';
 import {
   computeDemoRecommendations,
@@ -31,7 +35,9 @@ import {
   AlertSubscription,
   SavedSearchItem,
 } from '../lib/mock-data';
-import { formatSalary } from '../components/JobCard';
+import { formatSalary } from '@/lib/format';
+
+const TABS: ActiveTab[] = ['discover', 'resume', 'recommendations', 'saved', 'applications', 'alerts', 'profile'];
 
 type SearchState = 'idle' | 'loading' | 'success' | 'empty' | 'error';
 
@@ -86,7 +92,10 @@ function CandidatePortalContent() {
   const [undoDismissJob, setUndoDismissJob] = useState<{ id: string; title: string } | null>(null);
 
   // Navigation State
-  const [activeTab, setActiveTab] = useState<ActiveTab>('discover');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(
+    () => TABS.find((t) => t === searchParams.get('tab')) || 'discover',
+  );
+  const [studioJob, setStudioJob] = useState<StudioJob | null>(null);
 
   // Demo Mode state: explicit toggle override or derived from URL/Auth state
   const [demoOverride, setDemoOverride] = useState<boolean | null>(null);
@@ -359,13 +368,15 @@ function CandidatePortalContent() {
       })
       .catch(() => {});
 
-    return () => {
-      isMounted = false;
-    };
     // 5. Recommendations
-    setIsLoadingRecs(true);
-    setRecsError(null);
-    fetch('/api/v1/users/recommendations?limit=20', { headers: authHeaders })
+    Promise.resolve()
+      .then(() => {
+        if (isMounted) {
+          setIsLoadingRecs(true);
+          setRecsError(null);
+        }
+        return fetch('/api/v1/users/recommendations?limit=20', { headers: authHeaders });
+      })
       .then(async (res) => {
         if (!res.ok) {
           throw new Error(`Failed to load recommendations (HTTP ${res.status})`);
@@ -468,7 +479,13 @@ function CandidatePortalContent() {
   // Handlers
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const updated = { ...filters, q: searchInput };
+    const q = searchInput.trim();
+    // A new search shows the best matches first, clearing it goes back to the newest jobs
+    let sort = filters.sort;
+    if (q && !filters.q && sort === 'recent') sort = 'relevance';
+    if (!q && sort === 'relevance') sort = 'recent';
+    const location = String(new FormData(e.currentTarget as HTMLFormElement).get('location') ?? filters.location).trim();
+    const updated: FilterState = { ...filters, q, sort, location };
     setFilters(updated);
     setCurrentCursor(null);
     setCursorHistory([]);
@@ -586,6 +603,13 @@ function CandidatePortalContent() {
     setIsLoadingDetail(false);
     setDetailError(null);
   }, []);
+
+  const handleCheckResume = (job: JobDetail) => {
+    setStudioJob({ id: job.id, title: job.title, company: job.company, description: job.description, skills: job.skills });
+    handleCloseDrawer();
+    setActiveTab('resume');
+    window.scrollTo({ top: 0 });
+  };
 
   const handleRetryDetail = useCallback(() => {
     if (selectedJob) {
@@ -710,12 +734,12 @@ function CandidatePortalContent() {
         job_id: job.id,
         job_summary: summary,
         status: 'APPLIED',
-        notes: 'Tracked directly from job discovery.',
+        notes: '',
         version: 1,
         history: [
           {
             status: 'APPLIED',
-            notes: 'Tracked directly from job discovery.',
+            notes: '',
             changed_at: new Date().toISOString(),
           },
         ],
@@ -737,7 +761,7 @@ function CandidatePortalContent() {
         body: JSON.stringify({
           job_id: job.id,
           status: 'APPLIED',
-          notes: 'Tracked directly from job discovery.',
+          notes: '',
           title: job.title,
           company: job.company,
           location: job.location,
@@ -1258,263 +1282,107 @@ function CandidatePortalContent() {
       />
 
       {/* Main Content Area */}
-      <main id="main-content" style={{ flex: 1, padding: '1.5rem 0' }} tabIndex={-1}>
+      <main id="main-content" className="site-main" tabIndex={-1}>
         <div className="seekers-container">
           {/* ─── TAB 1: DISCOVER ROLES ──────────────────────────────────── */}
           {activeTab === 'discover' && (
-            <div>
-              {/* Demo Mode / Live Mode Indicator Banner */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.6rem 1rem',
-                  marginBottom: '1rem',
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: isDemoMode ? 'rgba(245, 158, 11, 0.12)' : 'rgba(20, 184, 166, 0.1)',
-                  border: isDemoMode ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid rgba(20, 184, 166, 0.25)',
-                  flexWrap: 'wrap',
-                  gap: '0.5rem',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.9rem' }}>{isDemoMode ? '⚡' : '🟢'}</span>
-                  <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: isDemoMode ? 'var(--seekers-amber-400)' : 'var(--seekers-teal-400)' }}>
-                    {isDemoMode
-                      ? 'PORTFOLIO DEMO MODE: Browsing synthetic technology roles (OpenAPI 3.1 schema)'
-                      : 'LIVE DISCOVERY: Connected to service-ingestion (MongoDB catalog & Elasticsearch)'}
-                  </span>
+            <div className="discover">
+              {isDemoMode && (
+                <div className="demo-banner">
+                  <span>Demo: these are sample listings, not real jobs.</span>
+                  <button type="button" className="btn-secondary" onClick={handleToggleDemoMode} id="toggle-demo-mode-btn">
+                    Show real jobs
+                  </button>
+                </div>
+              )}
+
+              <div className="hero">
+                <h1>Find your next tech job</h1>
+                <p>Jobs from company career pages and remote job boards, in one place. You apply on the original site.</p>
+              </div>
+
+              <form onSubmit={handleSearchSubmit} className="search-panel" role="search">
+                <label className="search-field">
+                  <Search size={18} aria-hidden />
+                  <input type="text" placeholder="Job title, skill or company" value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
+                    id="job-search-input" aria-label="Job title, skill or company" />
+                </label>
+                <label className="search-field">
+                  <MapPin size={18} aria-hidden />
+                  <LocationInput id="filter-location-select" value={filters.location} onCommit={(location) => handleFilterUpdate({ ...filters, location })} />
+                </label>
+                <button type="submit" className="btn-primary" id="job-search-btn">Search</button>
+              </form>
+
+              {!filters.q && (
+                <div className="quick-picks" aria-label="Popular searches">
+                  {['React', 'Python', 'Data analyst', 'DevOps', 'Product manager', 'Designer'].map((term) => (
+                    <button key={term} type="button" onClick={() => { setSearchInput(term); handleFilterUpdate({ ...filters, q: term, sort: 'relevance' }); }}>
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="results-bar">
+                <strong id="results-count-label" aria-live="polite">
+                  {effectiveSearchState === 'loading' ? 'Searching…' : `${effectiveTotalCount.toLocaleString()} ${effectiveTotalCount === 1 ? 'job' : 'jobs'}`}
+                </strong>
+
+                <div className="results-filters">
+                  <select className={`filter-select ${filters.remote ? 'on' : ''}`} value={filters.remote} id="filter-remote-select" aria-label="Workplace"
+                    onChange={(e) => handleFilterUpdate({ ...filters, remote: e.target.value })}>
+                    <option value="">Any workplace</option>
+                    <option value="FULLY_REMOTE">Remote</option>
+                    <option value="HYBRID">Hybrid</option>
+                    <option value="ON_SITE">On-site</option>
+                  </select>
+                  <select className={`filter-select ${filters.seniority ? 'on' : ''}`} value={filters.seniority} id="filter-seniority-select" aria-label="Experience level"
+                    onChange={(e) => handleFilterUpdate({ ...filters, seniority: e.target.value })}>
+                    <option value="">Any level</option>
+                    <option value="ENTRY">Entry level</option>
+                    <option value="MID">Mid level</option>
+                    <option value="SENIOR">Senior</option>
+                    <option value="LEAD">Lead</option>
+                  </select>
+                  <select className={`filter-select ${filters.jobType ? 'on' : ''}`} value={filters.jobType} id="filter-jobtype-select" aria-label="Job type"
+                    onChange={(e) => handleFilterUpdate({ ...filters, jobType: e.target.value })}>
+                    <option value="">Any job type</option>
+                    <option value="FULL_TIME">Full time</option>
+                    <option value="CONTRACT">Contract</option>
+                    <option value="PART_TIME">Part time</option>
+                    <option value="INTERNSHIP">Internship</option>
+                  </select>
+                  <select className="filter-select" value={filters.sort} id="filter-sort-select" aria-label="Sort jobs"
+                    onChange={(e) => handleFilterUpdate({ ...filters, sort: e.target.value as FilterState['sort'] })}>
+                    <option value="recent">Newest first</option>
+                    <option value="salary">Highest salary</option>
+                    <option value="relevance">Best match</option>
+                  </select>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleToggleDemoMode}
-                  style={{
-                    backgroundColor: 'transparent',
-                    border: '1px solid currentColor',
-                    color: isDemoMode ? 'var(--seekers-amber-400)' : 'var(--seekers-teal-400)',
-                    padding: '0.2rem 0.6rem',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                  id="toggle-demo-mode-btn"
-                >
-                  {isDemoMode ? 'Switch to Live API Mode ➔' : 'Explore Portfolio Demo ➔'}
+                <button type="button" className="btn-secondary mobile-filter-btn" onClick={() => setIsMobileFilterOpen(true)} id="mobile-filter-open-btn">
+                  <SlidersHorizontal size={16} aria-hidden /> Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
                 </button>
               </div>
 
-              {/* Search Header Banner */}
-              <div className="search-banner">
-                <h1
-                  style={{
-                    fontFamily: 'var(--font-heading)',
-                    fontSize: '1.5rem',
-                    fontWeight: 800,
-                    color: 'var(--seekers-text-primary)',
-                    marginBottom: '0.35rem',
-                  }}
-                >
-                  Find Software Engineering Roles in South Asia
-                </h1>
-                <p
-                  style={{
-                    fontSize: '0.875rem',
-                    color: 'var(--seekers-text-secondary)',
-                    marginBottom: '1rem',
-                  }}
-                >
-                  Aggregated and deduplicated across authentic Bangladesh & regional tech job sources.
-                </p>
-
-                {/* Search Bar */}
-                <form onSubmit={handleSearchSubmit} className="search-bar-row">
-                  <div style={{ flex: 1, position: 'relative' }}>
-                    <input
-                      type="text"
-                      className="search-input"
-                      placeholder="Title, technology, or company (e.g. Go, React, Brain Station 23)..."
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      id="job-search-input"
-                      aria-label="Search job listings"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="btn-primary"
-                    style={{ minHeight: '44px', padding: '0 1.25rem' }}
-                    id="job-search-btn"
-                  >
-                    Search Roles
+              {(filters.q || activeFilterCount > 0) && (
+                <div className="results-actions">
+                  <button type="button" className="link-btn" onClick={handleSaveCurrentSearch} disabled={isSavingSearch} id="save-search-btn">
+                    {isSavingSearch ? 'Saving…' : 'Save this search'}
                   </button>
-                </form>
-
-                {/* Active Filter Indicators */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginTop: '1rem',
-                    flexWrap: 'wrap',
-                    gap: '0.5rem',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.8125rem', color: 'var(--seekers-text-muted)' }} id="results-count-label">
-                      {effectiveSearchState === 'loading'
-                        ? 'Searching vacancies...'
-                        : `Showing ${displayedJobs.length} of ${effectiveTotalCount} active roles`}
-                    </span>
-
-                    {activeFilterCount > 0 && (
-                      <span
-                        style={{
-                          backgroundColor: 'var(--seekers-teal-dim)',
-                          color: 'var(--seekers-teal-400)',
-                          fontSize: '0.75rem',
-                          padding: '0.15rem 0.5rem',
-                          borderRadius: 'var(--radius-xs)',
-                        }}
-                      >
-                        {activeFilterCount} active filters
-                      </span>
-                    )}
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={handleSaveCurrentSearch}
-                      disabled={isSavingSearch}
-                      id="save-search-btn"
-                      style={{ fontSize: '0.75rem', padding: '0.25rem 0.6rem' }}
-                      title="Save this search query to your workspace"
-                    >
-                      ★ {isSavingSearch ? 'Saving...' : 'Save Search'}
-                    </button>
-
-                    {/* Mobile Filter Sheet Button (<768px) */}
-                    <button
-                      type="button"
-                      className="btn-secondary mobile-filter-btn"
-                      onClick={() => setIsMobileFilterOpen(true)}
-                      id="mobile-filter-open-btn"
-                    >
-                      Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
-                    </button>
-
-                    {activeFilterCount > 0 && (
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={handleResetFilters}
-                        style={{ fontSize: '0.75rem', color: 'var(--seekers-text-muted)' }}
-                      >
-                        Reset filters
-                      </button>
-                    )}
-                  </div>
+                  <button type="button" className="link-btn" onClick={handleResetFilters}>Clear all</button>
                 </div>
+              )}
 
-                {savedSearchMsg && (
-                  <div
-                    style={{
-                      backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                      border: '1px solid rgba(16, 185, 129, 0.3)',
-                      color: 'var(--seekers-teal-400)',
-                      borderRadius: 'var(--radius-sm)',
-                      padding: '0.4rem 0.75rem',
-                      fontSize: '0.8125rem',
-                      marginTop: '0.75rem',
-                    }}
-                    id="saved-search-toast"
-                  >
-                    {savedSearchMsg}
-                  </div>
-                )}
-              </div>
-
-              {/* Desktop Filters Bar (>=768px) */}
-              <div className="desktop-filters-row">
-                <select
-                  className="filter-select"
-                  value={filters.location}
-                  onChange={(e) => handleFilterUpdate({ ...filters, location: e.target.value })}
-                  aria-label="Filter by location"
-                  id="filter-location-select"
-                >
-                  <option value="">All Locations</option>
-                  <option value="Dhaka">Dhaka, Bangladesh</option>
-                  <option value="Chattogram">Chattogram, Bangladesh</option>
-                  <option value="Remote">Regional Remote</option>
-                </select>
-
-                <select
-                  className="filter-select"
-                  value={filters.remote}
-                  onChange={(e) => handleFilterUpdate({ ...filters, remote: e.target.value })}
-                  aria-label="Filter by remote arrangement"
-                  id="filter-remote-select"
-                >
-                  <option value="">Remote Arrangement</option>
-                  <option value="FULLY_REMOTE">Fully Remote</option>
-                  <option value="HYBRID">Hybrid</option>
-                  <option value="ON_SITE">On-Site</option>
-                </select>
-
-                <select
-                  className="filter-select"
-                  value={filters.seniority}
-                  onChange={(e) => handleFilterUpdate({ ...filters, seniority: e.target.value })}
-                  aria-label="Filter by seniority level"
-                  id="filter-seniority-select"
-                >
-                  <option value="">Seniority Level</option>
-                  <option value="ENTRY">Entry Level</option>
-                  <option value="MID">Mid Level</option>
-                  <option value="SENIOR">Senior</option>
-                  <option value="LEAD">Lead / Architect</option>
-                </select>
-
-                <select
-                  className="filter-select"
-                  value={filters.jobType}
-                  onChange={(e) => handleFilterUpdate({ ...filters, jobType: e.target.value })}
-                  aria-label="Filter by employment type"
-                  id="filter-jobtype-select"
-                >
-                  <option value="">Employment Type</option>
-                  <option value="FULL_TIME">Full Time</option>
-                  <option value="CONTRACT">Contract</option>
-                  <option value="PART_TIME">Part Time</option>
-                  <option value="INTERNSHIP">Internship</option>
-                </select>
-
-                <select
-                  className="filter-select"
-                  value={filters.sort}
-                  onChange={(e) => handleFilterUpdate({ ...filters, sort: e.target.value as FilterState['sort'] })}
-                  aria-label="Sort job listings"
-                  id="filter-sort-select"
-                >
-                  <option value="recent">Most Recent (date_desc)</option>
-                  <option value="salary">Highest Compensation (salary_desc)</option>
-                  <option value="relevance">Most Relevant (relevance)</option>
-                </select>
-              </div>
+              {savedSearchMsg && <div className="notice-success" role="status" id="saved-search-toast">{savedSearchMsg}</div>}
 
               {/* Service Outage / Error State with Bounded Retry */}
               {!isDemoMode && searchState === 'error' && (
                 <div
                   style={{
-                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                    border: '1px solid rgba(239, 68, 68, 0.3)',
+                    backgroundColor: 'var(--seekers-danger-dim)',
+                    border: '1px solid var(--seekers-danger-border)',
                     borderRadius: 'var(--radius-md)',
                     padding: '1.5rem',
                     textAlign: 'center',
@@ -1522,9 +1390,9 @@ function CandidatePortalContent() {
                   }}
                   id="search-error-banner"
                 >
-                  <div style={{ fontSize: '1.75rem', marginBottom: '0.5rem' }}>⚠️</div>
+                  <TriangleAlert size={28} color="var(--seekers-danger)" aria-hidden />
                   <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--seekers-danger)', marginBottom: '0.5rem' }}>
-                    Unable to connect to job search service
+                    Job search is not available right now
                   </h3>
                   <p style={{ color: 'var(--seekers-text-secondary)', fontSize: '0.875rem', marginBottom: '1rem', maxWidth: '500px', margin: '0 auto 1rem' }}>
                     {errorMessage || 'The catalog service is temporarily unreachable or undergoing maintenance.'}
@@ -1536,14 +1404,14 @@ function CandidatePortalContent() {
                       onClick={() => setRetryTrigger((prev) => prev + 1)}
                       id="retry-search-btn"
                     >
-                      ↻ Retry Search
+                      Try again
                     </button>
                     <button
                       type="button"
                       className="btn-secondary"
                       onClick={handleToggleDemoMode}
                     >
-                      View Local Demo Fixtures
+                      See sample listings
                     </button>
                   </div>
                 </div>
@@ -1557,15 +1425,14 @@ function CandidatePortalContent() {
                       key={n}
                       style={{
                         padding: '1.25rem',
-                        backgroundColor: 'var(--seekers-bg-surface)',
+                        backgroundColor: 'var(--seekers-bg-elevated)',
                         borderRadius: 'var(--radius-md)',
                         border: '1px solid var(--seekers-border-subtle)',
-                        opacity: 0.6,
                       }}
                     >
-                      <div style={{ height: '20px', width: '40%', backgroundColor: 'var(--seekers-bg-elevated)', borderRadius: '4px', marginBottom: '8px' }} />
-                      <div style={{ height: '14px', width: '25%', backgroundColor: 'var(--seekers-bg-elevated)', borderRadius: '4px', marginBottom: '12px' }} />
-                      <div style={{ height: '12px', width: '70%', backgroundColor: 'var(--seekers-bg-elevated)', borderRadius: '4px' }} />
+                      <div style={{ height: '20px', width: '40%', backgroundColor: 'var(--seekers-bg-hover)', borderRadius: '4px', marginBottom: '8px' }} />
+                      <div style={{ height: '14px', width: '25%', backgroundColor: 'var(--seekers-bg-hover)', borderRadius: '4px', marginBottom: '12px' }} />
+                      <div style={{ height: '12px', width: '70%', backgroundColor: 'var(--seekers-bg-hover)', borderRadius: '4px' }} />
                     </div>
                   ))}
                 </div>
@@ -1574,10 +1441,10 @@ function CandidatePortalContent() {
               {/* Empty Results State */}
               {effectiveSearchState === 'empty' && (
                 <div className="empty-state" id="search-empty-state">
-                  <div className="empty-icon">🔍</div>
-                  <div className="empty-title">No listings match your criteria</div>
+                  <div className="empty-icon"><SearchX size={32} aria-hidden /></div>
+                  <div className="empty-title">No jobs found</div>
                   <div className="empty-desc">
-                    Try broadening your search keywords or clearing location and seniority filters.
+                    Try fewer words or a different location, or clear the filters.
                   </div>
                   <button
                     type="button"
@@ -1585,7 +1452,7 @@ function CandidatePortalContent() {
                     onClick={handleResetFilters}
                     id="reset-empty-filters-btn"
                   >
-                    Reset All Filters
+                    Clear all filters
                   </button>
                 </div>
               )}
@@ -1600,6 +1467,7 @@ function CandidatePortalContent() {
                         job={job}
                         isSelected={selectedJob?.id === job.id}
                         isSaved={savedJobIds.has(job.id)}
+                        canApply={!isDemoMode}
                         onSelect={handleSelectJob}
                         onToggleSave={handleToggleSave}
                       />
@@ -1627,7 +1495,7 @@ function CandidatePortalContent() {
                         style={{ opacity: cursorHistory.length === 0 ? 0.4 : 1, cursor: cursorHistory.length === 0 ? 'not-allowed' : 'pointer' }}
                         id="prev-page-btn"
                       >
-                        ← Previous Page
+                        Previous
                       </button>
 
                       <span style={{ fontSize: '0.8125rem', color: 'var(--seekers-text-muted)' }}>
@@ -1642,7 +1510,7 @@ function CandidatePortalContent() {
                         style={{ opacity: !nextCursor ? 0.4 : 1, cursor: !nextCursor ? 'not-allowed' : 'pointer' }}
                         id="next-page-btn"
                       >
-                        Next Page →
+                        Next
                       </button>
                     </div>
                   )}
@@ -1651,12 +1519,24 @@ function CandidatePortalContent() {
             </div>
           )}
 
-          {/* ─── TAB 2: SAVED JOBS ───────────────────────────────────────── */}
           {/* ─── TAB: RECOMMENDATIONS ─────────────────────────────────────── */}
+          {activeTab === 'resume' && (
+            <ResumeStudio
+              job={studioJob}
+              onClearJob={() => setStudioJob(null)}
+              onFindJobs={(q) => {
+                handleFilterUpdate({ ...filters, q });
+                setSearchInput(q);
+                setActiveTab('discover');
+              }}
+            />
+          )}
+
           {activeTab === 'recommendations' && (
             <RecommendationsWorkspace
               recommendations={effectiveRecommendations}
               isColdStart={effectiveIsColdStart}
+              trackedJobIds={trackedJobIds}
               isLoading={isLoadingRecs}
               error={recsError}
               savedJobIds={savedJobIds}
@@ -1685,10 +1565,10 @@ function CandidatePortalContent() {
                     color: 'var(--seekers-text-primary)',
                   }}
                 >
-                  Saved Roles ({effectiveSavedJobs.length})
+                  Saved jobs ({effectiveSavedJobs.length})
                 </h1>
                 <p style={{ fontSize: '0.875rem', color: 'var(--seekers-text-secondary)', marginTop: '0.2rem' }}>
-                  Bookmarked listings saved for later review and application.
+                  Jobs you want to come back to.
                 </p>
               </div>
 
@@ -1747,7 +1627,7 @@ function CandidatePortalContent() {
                           style={{
                             background: 'none',
                             border: 'none',
-                            color: 'var(--seekers-teal-400)',
+                            color: 'var(--seekers-success)',
                             cursor: 'pointer',
                             padding: 0,
                             fontWeight: 500,
@@ -1755,7 +1635,7 @@ function CandidatePortalContent() {
                           }}
                           title="Run this search"
                         >
-                          🔍 {search.name || search.query || 'Custom Search'}
+                          {search.name || search.query || 'Custom Search'}
                         </button>
                         <button
                           type="button"
@@ -1782,17 +1662,17 @@ function CandidatePortalContent() {
 
               {effectiveSavedJobs.length === 0 ? (
                 <div className="empty-state">
-                  <div className="empty-icon">★</div>
+                  <div className="empty-icon"><Bookmark size={26} aria-hidden="true" /></div>
                   <div className="empty-title">You have no saved jobs</div>
                   <div className="empty-desc">
-                    When you find an interesting position, click the bookmark icon on any card to save it here.
+                    Use the bookmark on any job to keep it here.
                   </div>
                   <button
                     type="button"
                     className="btn-primary"
                     onClick={() => setActiveTab('discover')}
                   >
-                    Discover Open Roles
+                    Browse jobs
                   </button>
                 </div>
               ) : (
@@ -1803,6 +1683,7 @@ function CandidatePortalContent() {
                       job={job as JobDetail}
                       isSelected={selectedJob?.id === job.id}
                       isSaved={true}
+                      canApply={!isDemoMode}
                       onSelect={handleSelectJob}
                       onToggleSave={handleToggleSave}
                     />
@@ -1858,6 +1739,7 @@ function CandidatePortalContent() {
           onToggleSave={handleToggleSave}
           onTrackApplication={handleTrackApplication}
           isAlreadyTracked={trackedJobIds.has(selectedJob.id)}
+          onCheckResume={handleCheckResume}
           onReportListing={(j) => {
             setReportingJob(j);
             setIsFeedbackOpen(true);
@@ -1911,10 +1793,11 @@ function CandidatePortalContent() {
 
 export default function Home() {
   return (
-    <AuthProvider>
-      <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: 'var(--seekers-bg-base)', padding: '2rem', color: 'var(--seekers-text-muted)' }}>Loading Seekers...</div>}>
+    // AuthProvider sits inside Suspense so that a restored sign-in cannot change the page before it has hydrated
+    <Suspense fallback={<PageOutline />}>
+      <AuthProvider>
         <CandidatePortalContent />
-      </Suspense>
-    </AuthProvider>
+      </AuthProvider>
+    </Suspense>
   );
 }

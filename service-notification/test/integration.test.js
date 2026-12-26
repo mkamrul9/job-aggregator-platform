@@ -291,6 +291,8 @@ describe('service-notification: full integration test', () => {
       dispatcher: testDispatcher,
     });
     await worker.runOnce();
+    assert.strictEqual(testStore.listCapturedEmails().length, 0, 'a daily digest waits for the day to end');
+    await worker.processDueDigests(new Date(Date.now() + 24 * 60 * 60 * 1000));
 
     assert.strictEqual(testStore.listCapturedEmails().length, 1);
     const captured = testStore.listCapturedEmails()[0];

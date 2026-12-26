@@ -19,6 +19,7 @@ import { lastValueFrom, Observable } from 'rxjs';
 import { timeout } from 'rxjs/operators';
 import { Metadata } from '@grpc/grpc-js';
 import * as crypto from 'crypto';
+import { BoundedCache } from './bounded-cache';
 import { UserRepository } from './user.repository';
 import { StorageService } from '../storage/storage.service';
 import {
@@ -88,6 +89,14 @@ export interface ResumeParseStatusResponse {
   processing_time_ms?: number;
 }
 
+const MAX_PARSE_WORKERS = Number(process.env.RESUME_PARSE_WORKERS) || 3;
+const MAX_DRAFT_BYTES = 64 * 1024;
+
+type CatalogLookup =
+  | { kind: 'FOUND'; job: CatalogJobResponse }
+  | { kind: 'NOT_FOUND' }
+  | { kind: 'UNAVAILABLE' };
+
 @Injectable()
 export class UserService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(UserService.name);
@@ -95,6 +104,7 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
   private workerLoopTimer: NodeJS.Timeout | null = null;
   private readonly workerId = `worker-${process.pid}-${randomUUID().slice(0, 6)}`;
   private isShuttingDown = false;
+  private activeParseWorkers = 0;
 
   constructor(
     private readonly userRepository: UserRepository,
@@ -117,15 +127,31 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
   private startWorkerLoop() {
     this.workerLoopTimer = setInterval(() => {
       if (this.isShuttingDown) return;
-      void this.processNextParseTask().catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : String(err);
-        this.logger.debug(`Worker poll iteration error: ${msg}`);
-      });
+      void this.drainParseQueue();
       void this.processDueAccountDeletions().catch((err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
         this.logger.debug(`Purge worker poll iteration error: ${msg}`);
       });
     }, 2000);
+  }
+
+  /**
+   * Works through queued resumes with at most MAX_PARSE_WORKERS at once, so a rush of uploads
+   * waits in the queue instead of timing out inside the parser.
+   */
+  private async drainParseQueue(): Promise<void> {
+    if (this.activeParseWorkers >= MAX_PARSE_WORKERS) return;
+    this.activeParseWorkers++;
+    try {
+      while (!this.isShuttingDown && (await this.processNextParseTask())) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.debug(`Resume worker error: ${msg}`);
+    } finally {
+      this.activeParseWorkers--;
+    }
   }
 
   private getResumeService(): ResumeParserService | null {
@@ -268,6 +294,7 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
     request_id: string;
     status: string;
     profile: UserProfileResponseDto;
+    resume_draft: unknown;
     saved_jobs: unknown[];
     saved_searches: unknown[];
     applications: unknown[];
@@ -286,6 +313,7 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
     const exportRecord = await this.userRepository.createExportRequest(userId);
     const comprehensive =
       await this.userRepository.getComprehensiveUserData(userId);
+    const draft = await this.getResumeDraft(userId);
     const archiveUrl = `/users/account/export/${exportRecord.id}/download`;
 
     const exportResult = {
@@ -295,6 +323,7 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
       status: exportRecord.status,
       archive_url: archiveUrl,
       profile: mapToUserProfileResponse(user, user.profile),
+      resume_draft: draft.content,
       saved_jobs: comprehensive.savedJobs.map((j) => ({
         id: j.id,
         job_id: j.jobId,
@@ -692,10 +721,7 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
     await this.userRepository.updateProfileResumeUrl(userId, storageKey);
 
     // 7. Trigger worker immediately for responsive execution
-    this.processNextParseTask().catch((err: unknown) => {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.logger.debug(`Immediate worker trigger: ${msg}`);
-    });
+    void this.drainParseQueue();
 
     return {
       parse_id: parseId,
@@ -957,65 +983,43 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
 
   // ─── P09 CANDIDATE WORKSPACE & SUPPORT ─────────────────────────────────────
 
-  private readonly catalogCache = new Map<
-    string,
-    {
-      result:
-        | { kind: 'FOUND'; job: CatalogJobResponse }
-        | { kind: 'NOT_FOUND' }
-        | { kind: 'UNAVAILABLE' };
-      expiresAt: number;
-    }
-  >();
-
-  private readonly recommendationsCache = new Map<
-    string,
-    {
-      result: RecommendationsResponseDto;
-      expiresAt: number;
-      profileVersion: string;
-    }
-  >();
+  private readonly catalogCache = new BoundedCache<CatalogLookup>(5000);
+  private readonly catalogSearchCache = new BoundedCache<CatalogJobResponse[]>(
+    500,
+  );
+  private readonly recommendationsCache = new BoundedCache<{
+    result: RecommendationsResponseDto;
+    profileVersion: string;
+  }>(5000);
 
   /**
    * Verified catalog job fetch from authoritative service-ingestion API with 30s cache.
    */
-  async fetchCatalogJob(
-    jobId: string,
-  ): Promise<
-    | { kind: 'FOUND'; job: CatalogJobResponse }
-    | { kind: 'NOT_FOUND' }
-    | { kind: 'UNAVAILABLE' }
-  > {
+  async fetchCatalogJob(jobId: string): Promise<CatalogLookup> {
     const cached = this.catalogCache.get(jobId);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.result;
-    }
+    if (cached) return cached;
 
     const ingestionUrl =
       process.env.INGESTION_SERVICE_URL || 'http://localhost:5000';
     try {
-      const res = await fetch(`${ingestionUrl}/api/v1/jobs/${jobId}`, {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(2500),
-      });
+      const res = await fetch(
+        `${ingestionUrl}/api/v1/jobs/${encodeURIComponent(jobId)}`,
+        {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(2500),
+        },
+      );
 
       if (res.status === 200) {
         const job = (await res.json()) as CatalogJobResponse;
         const result = { kind: 'FOUND' as const, job };
-        this.catalogCache.set(jobId, {
-          result,
-          expiresAt: Date.now() + 30_000,
-        });
+        this.catalogCache.set(jobId, result, 30_000);
         return result;
       }
 
       if (res.status === 404) {
         const result = { kind: 'NOT_FOUND' as const };
-        this.catalogCache.set(jobId, {
-          result,
-          expiresAt: Date.now() + 10_000,
-        });
+        this.catalogCache.set(jobId, result, 10_000);
         return result;
       }
 
@@ -1688,6 +1692,31 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  // ─── RESUME BUILDER DRAFT ────────────────────────────────────────────────
+
+  async getResumeDraft(userId: string) {
+    const draft = await this.userRepository.findResumeDraft(userId);
+    return {
+      content: draft?.content ?? null,
+      updated_at: draft?.updatedAt.toISOString() ?? null,
+    };
+  }
+
+  async saveResumeDraft(userId: string, content: unknown) {
+    if (!content || typeof content !== 'object' || Array.isArray(content)) {
+      throw new BadRequestException('Resume content must be an object.');
+    }
+    if (Buffer.byteLength(JSON.stringify(content)) > MAX_DRAFT_BYTES) {
+      throw new BadRequestException('Resume content is larger than 64 KB.');
+    }
+    const draft = await this.userRepository.saveResumeDraft(userId, content);
+    return { updated_at: draft.updatedAt.toISOString() };
+  }
+
+  async deleteResumeDraft(userId: string) {
+    return { success: await this.userRepository.deleteResumeDraft(userId) };
+  }
+
   // ─── ALERTS ──────────────────────────────────────────────────────────────
 
   async createAlert(userId: string, data: CreateAlertDto) {
@@ -1892,6 +1921,49 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * The newest listings plus those the catalog finds for the candidate's title and skills. The
+   * searches are shared between candidates and optional: if one fails, the rest still count.
+   */
+  private async fetchJobsForProfile(
+    profile: CandidateMatchingProfile,
+  ): Promise<CatalogJobResponse[]> {
+    const terms = [profile.title, ...profile.skills.slice(0, 6)]
+      .map((t) => t?.trim().slice(0, 100))
+      .filter((t): t is string => Boolean(t));
+    const [newest, ...matches] = await Promise.all([
+      this.fetchAllActiveJobs(),
+      ...terms.map((t) => this.searchCatalog(t)),
+    ]);
+    const byId = new Map<string, CatalogJobResponse>();
+    for (const job of [...matches.flat(), ...newest]) byId.set(job.id, job);
+    return [...byId.values()];
+  }
+
+  private async searchCatalog(term: string): Promise<CatalogJobResponse[]> {
+    const key = term.toLowerCase();
+    const cached = this.catalogSearchCache.get(key);
+    if (cached) return cached;
+    const ingestionUrl =
+      process.env.INGESTION_SERVICE_URL || 'http://localhost:5000';
+    try {
+      const res = await fetch(
+        `${ingestionUrl}/api/v1/jobs?limit=100&sort=relevance&q=${encodeURIComponent(key)}`,
+        {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(2500),
+        },
+      );
+      if (res.status !== 200) return [];
+      const body = (await res.json()) as { items?: CatalogJobResponse[] };
+      const items = Array.isArray(body?.items) ? body.items : [];
+      this.catalogSearchCache.set(key, items, 120_000);
+      return items;
+    } catch {
+      return [];
+    }
+  }
+
   async getRecommendations(
     userId: string,
     options?: PaginationOptionsDto,
@@ -1903,11 +1975,7 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
 
     if (!options?.cursor) {
       const cached = this.recommendationsCache.get(userId);
-      if (
-        cached &&
-        cached.expiresAt > Date.now() &&
-        cached.profileVersion === profileVersion
-      ) {
+      if (cached && cached.profileVersion === profileVersion) {
         return cached.result;
       }
     }
@@ -1924,7 +1992,7 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
     };
 
     const dismissedIds = await this.userRepository.getDismissedJobIds(userId);
-    const allJobs = await this.fetchAllActiveJobs();
+    const allJobs = await this.fetchJobsForProfile(candMatchingProfile);
 
     const isColdStart =
       candMatchingProfile.skills.length === 0 && !candMatchingProfile.title;
@@ -1946,11 +2014,7 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
     };
 
     if (!options?.cursor) {
-      this.recommendationsCache.set(userId, {
-        result,
-        expiresAt: Date.now() + 15_000,
-        profileVersion,
-      });
+      this.recommendationsCache.set(userId, { result, profileVersion }, 15_000);
     }
 
     return result;

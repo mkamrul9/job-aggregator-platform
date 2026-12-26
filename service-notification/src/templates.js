@@ -115,7 +115,7 @@ function renderAlertHtml({ jobs, subscription, unsubscribeUrl, baseUrl = 'https:
                   Unsubscribe with one click
                 </a>
                 &bull;
-                <a href="${safeBaseUrl}/alerts" style="color: #94a3b8; text-decoration: underline;">
+                <a href="${safeBaseUrl}/?tab=alerts" style="color: #94a3b8; text-decoration: underline;">
                   Manage Alert Preferences
                 </a>
               </p>
@@ -175,7 +175,7 @@ function renderAlertText({ jobs, subscription, unsubscribeUrl, baseUrl = 'https:
   lines.push('Unsubscribe from this alert with one click:');
   lines.push(unsubscribeUrl);
   lines.push('');
-  lines.push(`Manage all your alert preferences: ${baseUrl}/alerts`);
+  lines.push(`Manage all your alert preferences: ${baseUrl}/?tab=alerts`);
 
   return lines.join('\n');
 }

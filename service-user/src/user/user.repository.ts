@@ -19,6 +19,7 @@ import {
   ApplicationHistory,
   SupportReport,
   AlertSubscription,
+  Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import type { UpdateProfileDto } from './dto/update-profile.dto';
@@ -1730,6 +1731,36 @@ export class UserRepository {
       data: { active: false },
     });
     return true;
+  }
+
+  async listActiveAlertsWithEmail(afterId: string, limit: number) {
+    return this.prisma.alertSubscription.findMany({
+      where: { active: true, id: { gt: afterId } },
+      include: { user: { select: { email: true, emailVerified: true } } },
+      orderBy: { id: 'asc' },
+      take: limit,
+    });
+  }
+
+  // ─── RESUME BUILDER DRAFT ─────────────────────────────────────────────
+
+  async findResumeDraft(userId: string) {
+    return this.prisma.resumeDraft.findUnique({ where: { userId } });
+  }
+
+  async saveResumeDraft(userId: string, content: Prisma.InputJsonObject) {
+    return this.prisma.resumeDraft.upsert({
+      where: { userId },
+      create: { userId, content },
+      update: { content },
+    });
+  }
+
+  async deleteResumeDraft(userId: string): Promise<boolean> {
+    const deleted = await this.prisma.resumeDraft.deleteMany({
+      where: { userId },
+    });
+    return deleted.count > 0;
   }
 
   async findAlertWithUser(alertId: string) {

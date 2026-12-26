@@ -92,7 +92,7 @@ The beta will be halted immediately and rolled back to prior stable release if:
 ## 5. Participant Disclosure & Privacy Commitments
 
 Every beta participant is presented with clear, plain-language disclosure upon onboarding:
-- Resumes are parsed using local, self-hosted Python NLP models (spaCy `en_core_web_sm` and `pypdf`); zero candidate data is shared with third-party LLM APIs.
+- Resumes are parsed using local, self-hosted Python NLP models (spaCy phrase matching and `pypdf`); zero candidate data is shared with third-party LLM APIs.
 - Candidate profiles are visible only to the candidate and authorized platform operators.
 - Outbound application links direct candidates to employer websites; Seekers does not submit applications on candidates' behalf without confirmation.
 - **Distinct Lifecycle Disclosures:**
