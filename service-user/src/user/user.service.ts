@@ -1642,12 +1642,22 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
   ) {
     const { items, nextCursor, total } =
       await this.userRepository.listSupportReports(options);
+    // Many reports can be about the same job, so look each job up once
+    const jobIds = [...new Set(items.flatMap((r) => r.jobId || []))];
+    const lookups = new Map(
+      await Promise.all(
+        jobIds.map(
+          async (id) => [id, await this.reportedJob(id)] as [string, unknown],
+        ),
+      ),
+    );
     return {
       items: items.map((r) => ({
         id: r.id,
         reference_num: r.referenceNum,
         user_id: r.userId,
         job_id: r.jobId,
+        job: (r.jobId && lookups.get(r.jobId)) || null,
         report_type: r.reportType,
         description: r.description,
         contact_email: r.contactEmail,
@@ -1659,6 +1669,18 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
       next_cursor: nextCursor,
       total_count: total,
     };
+  }
+
+  /** What staff need to recognise a reported job, or null when the catalog cannot be reached. */
+  private async reportedJob(jobId: string) {
+    const lookup = await this.fetchCatalogJob(jobId);
+    if (lookup.kind === 'UNAVAILABLE') return null;
+    // The id is typed in by whoever sent the report, so check it really led to that job
+    if (lookup.kind === 'NOT_FOUND' || lookup.job.id !== jobId) {
+      return { found: false };
+    }
+    const { title, company, canonical_url } = lookup.job;
+    return { found: true, title, company, url: canonical_url };
   }
 
   async triageReport(

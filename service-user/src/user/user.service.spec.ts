@@ -930,6 +930,71 @@ describe('UserService', () => {
     });
   });
 
+  describe('Support queue job details', () => {
+    const report = (id: string, jobId: string | null) => ({
+      id,
+      referenceNum: `RPT-${id}`,
+      userId: null,
+      jobId,
+      reportType: 'BROKEN_LINK',
+      description: 'The link does not work',
+      contactEmail: null,
+      status: 'RECEIVED',
+      operatorNotes: null,
+      createdAt: new Date('2026-12-26T00:00:00Z'),
+      resolvedAt: null,
+    });
+
+    it('adds the job to each report, looking each job up once', async () => {
+      mockUserRepository.listSupportReports.mockResolvedValue({
+        items: [
+          report('1', 'job-a'),
+          report('2', 'job-a'),
+          report('3', 'job-gone'),
+          report('4', 'job-unknown'),
+          report('5', null),
+          report('6', '.'),
+        ],
+        nextCursor: null,
+        total: 6,
+      });
+      const lookup = jest
+        .spyOn(service, 'fetchCatalogJob')
+        .mockImplementation((id) => {
+          if (id === 'job-gone') return Promise.resolve({ kind: 'NOT_FOUND' });
+          if (id === 'job-unknown')
+            return Promise.resolve({ kind: 'UNAVAILABLE' });
+          return Promise.resolve({
+            kind: 'FOUND',
+            job: {
+              id: 'job-a',
+              title: 'Go Developer',
+              company: 'Example Ltd',
+              canonical_url: 'https://example.com/jobs/a',
+            },
+          } as Awaited<ReturnType<UserService['fetchCatalogJob']>>);
+        });
+
+      const { items } = await service.listReportsQueue();
+
+      const job = {
+        found: true,
+        title: 'Go Developer',
+        company: 'Example Ltd',
+        url: 'https://example.com/jobs/a',
+      };
+      expect(items.map((item) => item.job)).toEqual([
+        job,
+        job,
+        { found: false },
+        null,
+        null,
+        { found: false },
+      ]);
+      expect(lookup).toHaveBeenCalledTimes(4);
+    });
+  });
+
   describe('Unsubscribe Token Verification and Scope Enforcement', () => {
     const secret = 'dev-demo-unsubscribe-isolated-key-p11';
 

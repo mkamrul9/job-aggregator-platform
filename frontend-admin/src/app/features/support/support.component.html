@@ -29,7 +29,7 @@
               <div class="text-[var(--text-secondary)]">{{ report.description }}</div>
               <div class="hint mt-1 break-all">{{ report.referenceNum }}{{ report.contactEmail ? ', from ' + report.contactEmail : '' }}</div>
             </td>
-            <td data-label="Job" class="max-w-xs text-[var(--text-secondary)]">{{ report.jobTitle || report.jobId || 'Not about one job' }}</td>
+            <td data-label="Job" class="max-w-xs"><ng-container *ngTemplateOutlet="jobDetails; context: { $implicit: report }"></ng-container></td>
             <td data-label="Sent" class="text-[var(--text-secondary)]">{{ report.createdAt | when }}</td>
             <td>
               <span class="badge" [ngClass]="{ 'badge-warn': report.status === 'RECEIVED' || report.status === 'IN_REVIEW', 'badge-good': report.status === 'RESOLVED' }">{{ report.status | label }}</span>
@@ -48,10 +48,30 @@
     <ng-template #loading><p class="empty">Loading reports…</p></ng-template>
   </section>
 
+  <ng-template #jobDetails let-report>
+    <div>
+      <ng-container *ngIf="report.jobTitle; else noTitle">
+        <div class="font-semibold">{{ report.jobTitle }}</div>
+        <div *ngIf="report.jobCompany" class="hint">{{ report.jobCompany }}</div>
+        <div *ngIf="report.jobUrl" class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <a [href]="'/jobs/' + report.jobId" target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--brand)] underline underline-offset-2">Our page</a>
+          <a [href]="report.jobUrl" target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--brand)] underline underline-offset-2">Original posting</a>
+        </div>
+      </ng-container>
+      <ng-template #noTitle>
+        <span class="text-[var(--text-secondary)]">{{ !report.jobId ? 'Not about one job' : report.jobRemoved ? 'This job is no longer on the site' : 'Job details could not be loaded' }}</span>
+        <div *ngIf="report.jobId" class="hint break-all">{{ report.jobId }}</div>
+      </ng-template>
+    </div>
+  </ng-template>
+
   <app-dialog *ngIf="selectedReportForTriage as report" heading="Update report" [subheading]="report.referenceNum" (closed)="closeTriageModal()">
     <div class="rounded-[10px] bg-[var(--bg-surface)] p-3">
       <div class="font-semibold">{{ report.reportType | label }}</div>
       <p>{{ report.description }}</p>
+      <div class="mt-3 border-t border-[var(--border-subtle)] pt-3">
+        <ng-container *ngTemplateOutlet="jobDetails; context: { $implicit: report }"></ng-container>
+      </div>
     </div>
     <div>
       <label for="triage-status" class="field-label">Status</label>

@@ -107,6 +107,10 @@ export interface SupportReport {
   userId?: string;
   jobId?: string;
   jobTitle?: string;
+  jobCompany?: string;
+  /** The original posting. Only set when the job is on the live site. */
+  jobUrl?: string;
+  jobRemoved?: boolean;
   reportType: 'EXPIRED_LISTING' | 'BROKEN_LINK' | 'INCORRECT_DATA' | 'SPAM' | 'OTHER';
   description: string;
   contactEmail?: string;

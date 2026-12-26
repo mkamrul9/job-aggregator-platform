@@ -84,6 +84,7 @@ describe('LiveOperationsAdapter Contract & Serialization Integrity', () => {
           reference_num: 'RPT-20261030-001',
           user_id: 'usr_reporter_1',
           job_id: 'job_001',
+          job: { found: true, title: 'Go Developer', company: 'Example Ltd', url: 'https://example.com/jobs/1' },
           report_type: 'BROKEN_LINK',
           description: 'Outbound link returns 404',
           contact_email: 'candidate@example.com',
@@ -104,6 +105,10 @@ describe('LiveOperationsAdapter Contract & Serialization Integrity', () => {
       expect(report.referenceNum).toBe('RPT-20261030-001');
       expect(report.reportType).toBe('BROKEN_LINK');
       expect(report.operatorNotes).toBe('Checking source feed');
+      expect(report.jobTitle).toBe('Go Developer');
+      expect(report.jobCompany).toBe('Example Ltd');
+      expect(report.jobUrl).toBe('https://example.com/jobs/1');
+      expect(report.jobRemoved).toBeFalse();
     });
 
     const req = httpMock.expectOne(r => r.url === '/api/v1/admin/reports');
