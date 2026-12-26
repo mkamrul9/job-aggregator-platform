@@ -4,6 +4,7 @@ from starlette.concurrency import run_in_threadpool
 import asyncio
 import os
 import re
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
@@ -187,7 +188,7 @@ def _warm_up():
     try:
         render_pdf(Resume(name="Warm up"))
     except Exception as e:
-        print(f"PDF fonts are not ready: {e}")
+        print(f"PDF fonts are not ready: {e}", file=sys.stderr)
 
 _workers.submit(_warm_up)
 
