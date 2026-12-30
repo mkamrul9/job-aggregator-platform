@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { JobDetail, JobSummary } from '../lib/mock-data';
 import { formatSalary, readable, formatTimeAgo } from '@/lib/format';
-import { sourceInfo } from '../lib/sources';
+import { creditUrl, sourceInfo } from '../lib/sources';
 
 export interface JobDetailDrawerProps {
   job: (JobDetail | JobSummary) | null;
@@ -36,6 +36,7 @@ export default function JobDetailDrawer({
 }: JobDetailDrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const [copy, setCopy] = useState<{ id: string; ok: boolean } | null>(null);
 
   // Focus trap & Escape key dismiss
   useEffect(() => {
@@ -71,6 +72,15 @@ export default function JobDetailDrawer({
 
   const fullJob = job as Partial<JobDetail>;
   const source = sourceInfo(job.source);
+  const credit = creditUrl(fullJob as JobDetail);
+  const copied = copy?.id === job.id ? copy : null;
+
+  const copyLink = () => {
+    const done = (ok: boolean) => setCopy({ id: job.id, ok });
+    // Browsers offer the clipboard on HTTPS pages only
+    if (!navigator.clipboard) return done(false);
+    navigator.clipboard.writeText(`${window.location.origin}/jobs/${job.id}`).then(() => done(true), () => done(false));
+  };
 
   return (
     <div
@@ -284,8 +294,8 @@ export default function JobDetailDrawer({
                   color: 'var(--seekers-brand-strong)',
                 }}
               >
-                {source.url ? (
-                  <a href={source.url} target="_blank" rel="noopener">{source.name}</a>
+                {credit ? (
+                  <a href={credit} target="_blank" rel="noopener">{source.name}</a>
                 ) : (
                   source.name
                 )}
@@ -386,6 +396,11 @@ export default function JobDetailDrawer({
                   <a href={`/jobs/${job.id}`} target="_blank" rel="noopener noreferrer" className="btn-secondary" id="shareable-page-btn">
                     Open full page
                   </a>
+                )}
+                {!isDemoMode && (
+                  <button type="button" className="btn-secondary" onClick={copyLink} id="copy-link-btn">
+                    <span aria-live="polite">{!copied ? 'Copy link' : copied.ok ? 'Link copied' : 'Could not copy'}</span>
+                  </button>
                 )}
               </div>
             </div>

@@ -8,7 +8,9 @@ import {
   fetchJobDetail,
 } from '@/lib/job-detail-helper';
 import { formatSalary, readable } from '@/lib/format';
-import { sourceInfo } from '@/lib/sources';
+import { creditUrl, sourceInfo } from '@/lib/sources';
+import { buildJobPosting } from '@/lib/job-posting';
+import SiteFooter from '@/components/SiteFooter';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,7 +52,9 @@ export async function generateMetadata(
 
   return {
     title: `${job.title} at ${job.company} (${remoteLabel}) | Seekers`,
-    description: `${job.title} at ${job.company} in ${job.location}. Discover authentic tech roles on Seekers.`,
+    description: `${job.title} at ${job.company}, ${job.location}. ${job.description.slice(0, 120).replace(/\s+/g, ' ')}…`,
+    // A closed job should leave the search results
+    ...(job.status !== 'ACTIVE' || job.is_expired ? { robots: { index: false } } : {}),
     alternates: {
       canonical: `/jobs/${job.id}`,
     },
@@ -112,60 +116,9 @@ export default async function JobDetailPage(
   const isFlagged = job.status === 'FLAGGED';
   const isAvailable = job.status === 'ACTIVE' && !isExpired && !isFlagged;
 
-  // Construct valid JobPosting Schema for real active listings only
-  let jsonLd: Record<string, unknown> | null = null;
-  if (!job.is_synthetic && isAvailable) {
-    const employmentTypeMap: Record<string, string> = {
-      FULL_TIME: 'FULL_TIME',
-      PART_TIME: 'PART_TIME',
-      CONTRACT: 'CONTRACTOR',
-      INTERNSHIP: 'INTERN',
-    };
-
-    const isBangladesh =
-      job.location.toLowerCase().includes('dhaka') ||
-      job.location.toLowerCase().includes('chittagong') ||
-      job.location.toLowerCase().includes('sylhet') ||
-      job.location.toLowerCase().includes('bangladesh');
-
-    jsonLd = {
-      '@context': 'https://schema.org',
-      '@type': 'JobPosting',
-      title: job.title,
-      description: job.description,
-      datePosted: job.published_at,
-      ...(job.expires_at ? { validThrough: job.expires_at } : {}),
-      hiringOrganization: {
-        '@type': 'Organization',
-        name: job.company,
-      },
-      jobLocation:
-        job.remote_eligibility === 'FULLY_REMOTE'
-          ? undefined
-          : {
-              '@type': 'Place',
-              address: {
-                '@type': 'PostalAddress',
-                addressLocality: job.location,
-                ...(isBangladesh ? { addressCountry: 'BD' } : {}),
-              },
-            },
-      ...(job.remote_eligibility === 'FULLY_REMOTE' ? { jobLocationType: 'TELECOMMUTE' } : {}),
-      ...(employmentTypeMap[job.job_type] ? { employmentType: employmentTypeMap[job.job_type] } : {}),
-      baseSalary: job.salary
-        ? {
-            '@type': 'MonetaryAmount',
-            currency: job.salary.currency,
-            value: {
-              '@type': 'QuantitativeValue',
-              minValue: job.salary.min,
-              maxValue: job.salary.max,
-              unitText: job.salary.period === 'MONTHLY' ? 'MONTH' : 'YEAR',
-            },
-          }
-        : undefined,
-    };
-  }
+  // Only for open jobs from sources that allow it
+  const jobPosting = !job.is_synthetic && isAvailable && sourceInfo(job.source).googleJobs ? buildJobPosting(job) : null;
+  const credit = creditUrl(job);
 
   const remoteText = {
     FULLY_REMOTE: 'Remote',
@@ -175,11 +128,12 @@ export default async function JobDetailPage(
   }[job.remote_eligibility];
 
   return (
-    <main id="main-content" tabIndex={-1} style={{ minHeight: '100vh', backgroundColor: 'var(--seekers-bg-base)', padding: '2rem 1rem' }}>
-      {jsonLd && (
+    <div className="page-column">
+    <main id="main-content" tabIndex={-1} style={{ flex: 1, backgroundColor: 'var(--seekers-bg-base)', padding: '2rem 1rem' }}>
+      {jobPosting && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(jobPosting) }}
         />
       )}
 
@@ -300,7 +254,7 @@ export default async function JobDetailPage(
                 </span>
               )}
               <span style={{ fontSize: '0.8125rem', color: 'var(--seekers-text-muted)' }}>
-                From {sourceInfo(job.source).url ? <a href={sourceInfo(job.source).url} rel="noopener">{sourceInfo(job.source).name}</a> : sourceInfo(job.source).name}
+                From {credit ? <a href={credit} rel="noopener">{sourceInfo(job.source).name}</a> : sourceInfo(job.source).name}
               </span>
             </div>
           </div>
@@ -395,5 +349,7 @@ export default async function JobDetailPage(
         </div>
       </div>
     </main>
+    <SiteFooter />
+    </div>
   );
 }

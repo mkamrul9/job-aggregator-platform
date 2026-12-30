@@ -40,6 +40,8 @@ This creates `.env` with strong random secrets and a `secrets/` folder. Git igno
 ```ini
 SITE_ADDRESS=jobs.example.com
 PUBLIC_URL=https://jobs.example.com
+OPERATOR_NAME=...      # you or your company, shown on the privacy and terms pages
+CONTACT_EMAIL=...      # shown publicly on those pages
 FIREBASE_PROJECT_ID=...
 FIREBASE_WEB_API_KEY=...
 FIREBASE_AUTH_DOMAIN=...
@@ -65,7 +67,7 @@ docker compose -f docker-compose.prod.yml ps
 The first build takes several minutes. Job collection starts right away and the first listings are
 searchable within a few minutes. Open your domain and search.
 
-The Firebase web settings are built into the pages. After changing them, run the `up -d --build` command again.
+The Firebase web settings and `PUBLIC_URL` are built into the pages. After changing them, run the `up -d --build` command again.
 
 ## 4. Let staff into the admin page
 
@@ -93,6 +95,22 @@ chooses **Sign in to the live site** and enters the key.
 node scripts/init-production.js
 docker compose -f docker-compose.prod.yml up -d
 ```
+
+## 5. Before you open it to the public
+
+- [ ] `https://your-domain/privacy` and `/terms` show your name and contact address. Have someone who knows the law
+      where you operate read both pages: they describe what the software does, but are not legal advice.
+- [ ] **Arbeitnow** asks for an agreed monthly fee for commercial use
+      ([terms](https://www.arbeitnow.com/blog/job-board-api)). Agree it with them, or pause the source in the admin page.
+- [ ] **Jobicy**: its terms could not be read when this list was written. Read them
+      ([page](https://jobicy.com/jobs-rss-feed)), or pause the source in the admin page.
+- [ ] Create an account, reset its password, save a job, make an alert and delete the account. This needs the real
+      Firebase and SMTP settings, so it cannot be tested before they are filled in.
+- [ ] Take a [backup](#backups), restore it on another machine, and schedule it to run every day.
+- [ ] Have something outside the server check `https://your-domain/health` and tell you when it fails.
+- [ ] Add the site to [Google Search Console](https://search.google.com/search-console) and submit
+      `https://your-domain/sitemap.xml`. Test one job page from a company board with the
+      [Rich Results Test](https://search.google.com/test/rich-results).
 
 ## Updating
 
@@ -136,6 +154,8 @@ Copy the files off the server, keep `.env` somewhere safe, and practise a restor
   `.env` to choose companies. Sites that forbid automated collection, such as LinkedIn and
   Indeed, are not used. Several boards ask to be credited with a link, which the job pages do. Check each source's terms
   before charging money for the service.
+- **Google.** The sitemap and Google's job markup cover only jobs from company boards. Himalayas and Remotive forbid passing
+  their listings to Google Jobs, so job board listings are left out. `googleJobs` in `frontend-next/lib/sources.ts` decides this.
 - **Removed jobs.** A listing expires at its deadline, or once its source stops showing it (3 days for company
   boards, 21 days for job boards).
 - **Signing out everywhere.** To handle many visitors, a checked sign-in is trusted for up to 60 seconds, so a revoked

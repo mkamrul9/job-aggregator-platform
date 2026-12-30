@@ -28,6 +28,7 @@ console.log(`${existed ? 'Updated' : 'Created'} ${target} (${created.length} new
 const value = (key) => (content.match(new RegExp(`^${key}=(.*)$`, 'm'))?.[1] || '').trim();
 const todo = [];
 if (value('SITE_ADDRESS').startsWith(':')) todo.push('SITE_ADDRESS and PUBLIC_URL: your domain, for HTTPS');
+if (!value('OPERATOR_NAME') || !value('CONTACT_EMAIL')) todo.push('OPERATOR_NAME and CONTACT_EMAIL: shown on the privacy page');
 if (!value('FIREBASE_WEB_API_KEY')) todo.push('FIREBASE_*: needed for sign-in');
 if (!fs.existsSync(path.join(root, 'secrets', 'firebase-service-account.json'))) todo.push('secrets/firebase-service-account.json: needed for sign-in');
 if (!value('SMTP_HOST')) todo.push('SMTP_*: needed to send alert emails');

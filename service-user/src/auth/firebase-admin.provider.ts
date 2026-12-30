@@ -59,6 +59,15 @@ export function initializeFirebaseAdmin(): App {
   return firebaseApp;
 }
 
+/** Removes someone's sign-in (their email and password at Firebase). Already removed counts as done. */
+export async function deleteLogin(uid: string): Promise<void> {
+  try {
+    await getFirebaseAuth().deleteUser(uid);
+  } catch (err: unknown) {
+    if ((err as { code?: string })?.code !== 'auth/user-not-found') throw err;
+  }
+}
+
 export function getFirebaseAuth(): Auth {
   if (!getApps().length) {
     initializeFirebaseAdmin();

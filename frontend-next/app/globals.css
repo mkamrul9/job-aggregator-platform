@@ -805,7 +805,7 @@ button, a, input, select, textarea {
 /* ==========================================================================
    LAYOUT AND SEARCH
    ========================================================================== */
-.site-main { flex: 1; padding: 1.5rem 0 6rem; }
+.site-main { flex: 1; padding: 1.5rem 0 3rem; }
 .site-main:focus { box-shadow: none; }
 .skip-link { position: fixed; top: -100px; left: 1rem; z-index: 200; padding: 0.6rem 1rem; border-radius: var(--radius-sm); background: var(--seekers-brand); color: var(--seekers-text-inverse); }
 .skip-link:focus { top: 1rem; }
@@ -837,7 +837,7 @@ button, a, input, select, textarea {
 .quick-picks button:hover { border-color: var(--seekers-brand); color: var(--seekers-brand-strong); }
 .results-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.5rem 0 0.75rem; }
 .results-bar > strong { font-size: 1.0625rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.results-filters { display: none; gap: 0.5rem; }
+.results-filters { display: none; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .results-filters .filter-select { flex: none; width: auto; min-height: 42px; background-color: var(--seekers-bg-elevated); border-color: var(--seekers-border-medium); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
 .results-filters .filter-select.on { background-color: var(--seekers-brand-soft); border-color: var(--seekers-brand-border); color: var(--seekers-brand-strong); }
 .results-actions { display: flex; gap: 1.25rem; margin-bottom: 0.75rem; }
@@ -892,8 +892,10 @@ button, a, input, select, textarea {
 /* Panels and "For you" cards */
 .panel { padding: 1.25rem; background-color: var(--seekers-bg-elevated); border: 1px solid var(--seekers-border-subtle); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 .match-card, .match-card:hover { cursor: default; }
-.match-card .job-card-title button { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-align: left; cursor: pointer; }
-.match-card .job-card-title button:hover { color: var(--seekers-brand-strong); text-decoration: underline; }
+.job-card-title a { color: inherit; text-decoration: none; }
+.job-card-title a:hover { color: var(--seekers-brand-strong); text-decoration: underline; }
+.job-card-title button { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-align: left; cursor: pointer; }
+.job-card-title button:hover { color: var(--seekers-brand-strong); text-decoration: underline; }
 .match-age { margin-left: auto; align-self: center; font-size: 0.8125rem; color: var(--seekers-text-muted); }
 .match-why { margin-top: 0.75rem; font-size: 0.875rem; color: var(--seekers-text-secondary); }
 .match-why dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin-top: 0.5rem; padding: 0.85rem 1rem; background-color: var(--seekers-bg-surface); border-radius: var(--radius-md); }
@@ -921,7 +923,7 @@ html:has(.drawer-backdrop, .modal-backdrop, .bottom-sheet-backdrop) { overflow: 
 .badge-salary { background-color: #f8edd6; border-color: #ecd9ae; color: #74480a; }
 .job-card-side { display: flex; flex: none; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
 .card-apply { min-height: 40px; padding: 0 1.1rem; font-size: 0.875rem; }
-.action-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; }
+.action-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 @media (max-width: 640px) {
   .job-card { flex-wrap: wrap; }
   .job-card-side { display: contents; }
@@ -929,3 +931,25 @@ html:has(.drawer-backdrop, .modal-backdrop, .bottom-sheet-backdrop) { overflow: 
   .job-card-body { flex-basis: calc(100% - 120px); }
   .job-card-side .card-apply { order: 2; width: 100%; min-height: 44px; }
 }
+
+/* Footer, and the privacy and terms pages */
+.page-column { display: flex; flex-direction: column; min-height: 100vh; background-color: var(--seekers-bg-base); }
+.site-footer { padding: 1.5rem 0; border-top: 1px solid var(--seekers-border-subtle); font-size: 0.875rem; color: var(--seekers-text-muted); }
+.site-footer .seekers-container { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; }
+.site-footer p { max-width: 60ch; }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.site-footer a { padding: 0.25rem 0; font-weight: 600; color: var(--seekers-text-secondary); text-decoration: none; }
+.site-footer a:hover { color: var(--seekers-brand-strong); text-decoration: underline; }
+/* Phones on the main page: keep clear of the bar at the bottom */
+@media (max-width: 767px) {
+  .bottom-nav ~ .site-footer { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+}
+.text-page { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 2rem 1rem 3rem; line-height: 1.65; color: var(--seekers-text-secondary); }
+.text-page:focus { box-shadow: none; }
+.text-page h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; color: var(--seekers-text-primary); }
+.text-page h2 { margin: 2rem 0 0.5rem; font-size: 1.1875rem; font-weight: 700; color: var(--seekers-text-primary); scroll-margin-top: 5rem; }
+.text-page ul { display: grid; gap: 0.6rem; margin: 0.75rem 0; padding-left: 1.25rem; list-style: disc; }
+.text-page p + p { margin-top: 0.75rem; }
+.text-page strong { font-weight: 600; color: var(--seekers-text-primary); }
+.text-page a { font-weight: 600; color: var(--seekers-brand); }
+.text-page-date { margin: 0.35rem 0 1.5rem; font-size: 0.875rem; color: var(--seekers-text-muted); }

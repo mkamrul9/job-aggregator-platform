@@ -66,9 +66,25 @@ paths:
             $ref: '#/components/schemas/Seniority'
         - name: min_salary
           in: query
+          description: Lowest stated salary, compared as written, whatever its pay period.
           schema:
             type: number
             minimum: 0
+        - name: min_yearly_salary
+          in: query
+          description: |
+            Jobs whose range reaches this much a year. Monthly salaries are converted.
+            Use it together with currency. Jobs that state no salary are left out.
+          schema:
+            type: integer
+            minimum: 0
+        - name: posted_within_days
+          in: query
+          description: Only jobs published in the last so many days.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
         - name: currency
           in: query
           schema:
@@ -106,6 +122,35 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+
+  /jobs/sitemap:
+    get:
+      summary: List Open Jobs for the Sitemap
+      description: Every open listing with the date its content last changed, newest first, at most 45,000.
+      operationId: listJobsForSitemap
+      responses:
+        '200':
+          description: Open listings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, source, changed_at]
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        source:
+                          type: string
+                        changed_at:
+                          type: string
+                          format: date-time
 
   /jobs/{id}:
     get:

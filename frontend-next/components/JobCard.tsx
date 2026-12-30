@@ -17,27 +17,30 @@ interface JobCardProps {
 
 const REMOTE = { FULLY_REMOTE: 'Remote', HYBRID: 'Hybrid', ON_SITE: 'On-site', UNSPECIFIED: '' } as const;
 
+/** A plain click opens the panel (through the card). Ctrl, Cmd, Shift and middle clicks open the job's own page. */
+function openInPanel(e: React.MouseEvent) {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) e.stopPropagation();
+  else e.preventDefault();
+}
+
 export default function JobCard({ job, isSelected = false, isSaved, canApply = true, onSelect, onToggleSave }: JobCardProps) {
   const remote = REMOTE[job.remote_eligibility];
   return (
     <article
       className={`job-card ${isSelected ? 'selected' : ''}`}
       onClick={() => onSelect(job)}
-      onKeyDown={(e) => {
-        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          onSelect(job);
-        }
-      }}
-      tabIndex={0}
-      role="button"
-      aria-pressed={isSelected}
       aria-label={`${job.title} at ${job.company}, ${job.location}`}
     >
       <span className="company-mark" aria-hidden="true">{job.company.trim().charAt(0).toUpperCase() || '?'}</span>
 
       <div className="job-card-body">
-        <h2 className="job-card-title">{job.title}</h2>
+        <h2 className="job-card-title">
+          {canApply ? (
+            <a href={`/jobs/${job.id}`} onClick={openInPanel}>{job.title}</a>
+          ) : (
+            <button type="button">{job.title}</button>
+          )}
+        </h2>
         <p className="job-card-company"><strong>{job.company}</strong> · {job.location}</p>
 
         <div className="job-card-facts">

@@ -13,6 +13,10 @@ import { StorageService } from '../storage/storage.service';
 import { PrismaService } from '../prisma.service';
 import { RemoteEligibility, Role } from '@prisma/client';
 
+jest.mock('../auth/firebase-admin.provider', () => ({
+  deleteLogin: jest.fn().mockResolvedValue(undefined),
+}));
+
 describe('P13 Production Qualification: Security, Privacy & Accessibility', () => {
   let service: UserService;
   let repository: UserRepository;

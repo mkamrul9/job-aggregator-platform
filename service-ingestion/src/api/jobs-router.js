@@ -15,6 +15,17 @@ const { searchJobsMongo } = require('../search/mongo-search');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+// One sitemap file may hold 50,000 addresses
+const SITEMAP_LIMIT = 45000;
+
+/** Stored addresses have no tracking tags, but Himalayas' API terms ask for its apply link unchanged. */
+function applyUrl(job) {
+  if (job.source !== 'himalayas') return job.canonical_url;
+  const url = new URL(job.canonical_url);
+  url.searchParams.set('utm_source', 'api');
+  return url.toString();
+}
+
 function createJobsRouter({ jobsCollection, esClient }) {
   const router = express.Router();
 
@@ -71,6 +82,49 @@ function createJobsRouter({ jobsCollection, esClient }) {
           title: 'Internal Search Error',
           status: 500,
           detail: 'Failed to execute job search: ' + err.message,
+          instance: req.originalUrl,
+        })
+      );
+    }
+  });
+
+  // Open listings with the date they last changed, for the site's sitemap.xml
+  router.get('/sitemap', async (req, res) => {
+    if (!jobsCollection) {
+      return res.status(503).type('application/problem+json').json(
+        createProblemDetails({
+          type: 'https://errors.seekers.internal/service-unavailable',
+          title: 'Service Unavailable',
+          status: 503,
+          detail: 'Catalog storage is currently unavailable',
+          instance: req.originalUrl,
+        })
+      );
+    }
+
+    try {
+      const jobs = await jobsCollection
+        .find(
+          {
+            status: 'ACTIVE',
+            is_synthetic: { $ne: true },
+            $or: [{ expires_at: null }, { expires_at: { $gt: new Date() } }],
+          },
+          { projection: { _id: 0, id: 1, source: 1, ingested_at: 1 } }
+        )
+        .sort({ published_at: -1 })
+        .limit(SITEMAP_LIMIT)
+        .toArray();
+      res.setHeader('Cache-Control', 'public, max-age=600');
+      return res.status(200).json({ items: jobs.map((j) => ({ id: j.id, source: j.source, changed_at: j.ingested_at })) });
+    } catch (err) {
+      console.error('Error listing jobs for the sitemap:', err);
+      return res.status(500).type('application/problem+json').json(
+        createProblemDetails({
+          type: 'https://errors.seekers.internal/internal-server-error',
+          title: 'Internal Server Error',
+          status: 500,
+          detail: 'Failed to list jobs',
           instance: req.originalUrl,
         })
       );
@@ -136,7 +190,7 @@ function createJobsRouter({ jobsCollection, esClient }) {
       }
 
       const allowLocalhost = process.env.ALLOW_LOCAL_OUTBOUND === 'true' || process.env.NODE_ENV === 'test';
-      const validation = validateOutboundUrl(job.canonical_url, { allowLocalhost });
+      const validation = validateOutboundUrl(applyUrl(job), { allowLocalhost });
       if (!validation.valid) {
         return res.status(400).type('application/problem+json').json(
           createProblemDetails({

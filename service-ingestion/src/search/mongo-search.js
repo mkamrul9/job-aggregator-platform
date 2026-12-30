@@ -1,6 +1,6 @@
 // service-ingestion/src/search/mongo-search.js
 const { SortOption, toJobSummary } = require('../models/job');
-const { encodeCursor } = require('./query-validator');
+const { encodeCursor, postedSince, monthlyFloor } = require('./query-validator');
 
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -22,6 +22,8 @@ async function searchJobsMongo(jobsCollection, params) {
     seniority,
     currency,
     min_salary,
+    min_yearly_salary,
+    posted_within_days,
     sort,
     limit,
     decodedCursor,
@@ -65,6 +67,17 @@ async function searchJobsMongo(jobsCollection, params) {
   if (min_salary !== undefined && min_salary !== null) {
     filter['salary.min'] = { $gte: min_salary };
   }
+
+  const allOf = [];
+  if (min_yearly_salary) {
+    // The top of the range counts: a job paying 90k to 120k can pay 100k
+    const monthly = { $gte: monthlyFloor(min_yearly_salary) };
+    allOf.push({ $or: [{ 'salary.normalized_monthly_max': monthly }, { 'salary.normalized_monthly_min': monthly }] });
+  }
+  if (posted_within_days) {
+    allOf.push({ published_at: { $gte: postedSince(posted_within_days) } });
+  }
+  if (allOf.length > 0) filter.$and = allOf;
 
   // Sorting
   const sortStage = {};
@@ -112,7 +125,7 @@ async function searchJobsMongo(jobsCollection, params) {
 
     if (cursorFilter) {
       if (filter.$or) {
-        filter.$and = [{ $or: filter.$or }, cursorFilter];
+        filter.$and = [...allOf, { $or: filter.$or }, cursorFilter];
         delete filter.$or;
       } else {
         Object.assign(filter, cursorFilter);

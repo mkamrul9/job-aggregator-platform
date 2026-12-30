@@ -62,7 +62,7 @@ function validateSearchParams(query, reqUrl = '/api/v1/jobs') {
   const errors = [];
 
   // Reject array parameters
-  const scalarKeys = ['q', 'location', 'remote_eligibility', 'job_type', 'seniority', 'currency', 'min_salary', 'sort', 'limit', 'cursor'];
+  const scalarKeys = ['q', 'location', 'remote_eligibility', 'job_type', 'seniority', 'currency', 'min_salary', 'min_yearly_salary', 'posted_within_days', 'sort', 'limit', 'cursor'];
   for (const key of scalarKeys) {
     if (Array.isArray(query[key])) {
       errors.push(`Parameter "${key}" must be a scalar value, not an array`);
@@ -155,6 +155,26 @@ function validateSearchParams(query, reqUrl = '/api/v1/jobs') {
     }
   }
 
+  // Yearly pay, compared with monthly and yearly salaries alike
+  let min_yearly_salary = undefined;
+  if (query.min_yearly_salary !== undefined && query.min_yearly_salary !== '' && !Array.isArray(query.min_yearly_salary)) {
+    if (/^\d{1,9}$/.test(String(query.min_yearly_salary).trim())) {
+      min_yearly_salary = Number(query.min_yearly_salary);
+    } else {
+      errors.push('Parameter "min_yearly_salary" must be a whole number');
+    }
+  }
+
+  let posted_within_days = undefined;
+  if (query.posted_within_days !== undefined && query.posted_within_days !== '' && !Array.isArray(query.posted_within_days)) {
+    const days = /^\d{1,3}$/.test(String(query.posted_within_days).trim()) ? Number(query.posted_within_days) : 0;
+    if (days >= 1 && days <= 365) {
+      posted_within_days = days;
+    } else {
+      errors.push('Parameter "posted_within_days" must be a whole number between 1 and 365');
+    }
+  }
+
   // 8. Sort option
   let sort = SortOption.DATE_DESC;
   if (query.sort) {
@@ -233,6 +253,8 @@ function validateSearchParams(query, reqUrl = '/api/v1/jobs') {
       seniority,
       currency,
       min_salary,
+      min_yearly_salary,
+      posted_within_days,
       sort,
       limit,
       cursor,
@@ -241,7 +263,19 @@ function validateSearchParams(query, reqUrl = '/api/v1/jobs') {
   };
 }
 
+/** The oldest publishing date that still counts as "posted within" this many days. */
+function postedSince(days) {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+}
+
+/** Stored monthly amounts are rounded, so round down here to keep a salary that matches exactly. */
+function monthlyFloor(yearly) {
+  return Math.floor(yearly / 12);
+}
+
 module.exports = {
+  postedSince,
+  monthlyFloor,
   createProblemDetails,
   encodeCursor,
   decodeCursor,

@@ -90,3 +90,4 @@ The observation window will be paused immediately and the platform rolled back t
 > All underlying technical, networking, and security controls are 100% verified in CI. In strict compliance with `PHASE_16_BETA_PROMPT.md`, invitations may ONLY be sent upon receiving explicit human authorization from the platform owner.
 > 
 > Once authorized and delivered, the 14-day observation window will run to completion. Phase 17 (`PHASE_17_PROMPT.md`) must NOT be initiated until this full gate passes.
+

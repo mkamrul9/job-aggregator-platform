@@ -1,6 +1,6 @@
 // service-ingestion/src/search/elasticsearch.js
 const { SortOption, toJobSummary } = require('../models/job');
-const { encodeCursor } = require('./query-validator');
+const { encodeCursor, postedSince, monthlyFloor } = require('./query-validator');
 
 function getEsIndex() {
   return process.env.ES_INDEX || 'jobs_index';
@@ -188,6 +188,8 @@ async function searchJobsEs(client, params) {
     seniority,
     currency,
     min_salary,
+    min_yearly_salary,
+    posted_within_days,
     sort,
     limit,
     decodedCursor,
@@ -263,6 +265,24 @@ async function searchJobsEs(client, params) {
         'salary.min': { gte: min_salary },
       },
     });
+  }
+
+  if (min_yearly_salary) {
+    // The top of the range counts: a job paying 90k to 120k can pay 100k
+    const monthly = { gte: monthlyFloor(min_yearly_salary) };
+    filterClauses.push({
+      bool: {
+        should: [
+          { range: { 'salary.normalized_monthly_max': monthly } },
+          { range: { 'salary.normalized_monthly_min': monthly } },
+        ],
+        minimum_should_match: 1,
+      },
+    });
+  }
+
+  if (posted_within_days) {
+    filterClauses.push({ range: { published_at: { gte: postedSince(posted_within_days).toISOString() } } });
   }
 
   // Sorting

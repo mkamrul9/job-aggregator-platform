@@ -12,6 +12,11 @@ import { of } from 'rxjs';
 import { RemoteEligibility } from '@prisma/client';
 import { Readable } from 'stream';
 import * as crypto from 'crypto';
+import { deleteLogin } from '../auth/firebase-admin.provider';
+
+jest.mock('../auth/firebase-admin.provider', () => ({
+  deleteLogin: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe('UserService', () => {
   let service: UserService;
@@ -506,6 +511,30 @@ describe('UserService', () => {
       expect(mockStorageService.deleteObject).toHaveBeenCalledWith(
         'resumes/user-to-purge/cv.pdf',
       );
+      expect(deleteLogin).toHaveBeenCalledWith('user-to-purge');
+    });
+
+    it('keeps the account, so that erasing is tried again, when the sign-in cannot be removed', async () => {
+      const dueRequest = {
+        id: 'del-due-2',
+        userId: 'user-login-stuck',
+        status: 'PENDING',
+        scheduledFor: new Date(Date.now() - 5000),
+      };
+      mockUserRepository.findDueAccountDeletions.mockResolvedValue([
+        dueRequest,
+      ]);
+      mockUserRepository.markAccountDeletionProcessing.mockResolvedValue({
+        ...dueRequest,
+        status: 'PROCESSING',
+      });
+      mockUserRepository.purgeAccount.mockClear();
+      jest
+        .mocked(deleteLogin)
+        .mockRejectedValueOnce(new Error('Firebase is not reachable'));
+
+      expect(await service.processDueAccountDeletions()).toBe(0);
+      expect(mockUserRepository.purgeAccount).not.toHaveBeenCalled();
     });
   });
 

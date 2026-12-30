@@ -9,6 +9,10 @@ interface TestUserRecord extends User {
   profile: Profile | null;
 }
 
+jest.mock('../auth/firebase-admin.provider', () => ({
+  deleteLogin: jest.fn().mockResolvedValue(undefined),
+}));
+
 describe('P16 Beta Admission & Atomic Concurrency Qualification', () => {
   let service: UserService;
 

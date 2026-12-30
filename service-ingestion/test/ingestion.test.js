@@ -16,6 +16,8 @@ const {
   isListingAvailable,
 } = require('../src/models/job');
 const { validateSearchParams, encodeCursor } = require('../src/search/query-validator');
+const { searchJobsMongo } = require('../src/search/mongo-search');
+const { searchJobsEs } = require('../src/search/elasticsearch');
 
 describe('service-ingestion unit tests', () => {
   describe('escapeRegex', () => {
@@ -220,6 +222,49 @@ describe('service-ingestion unit tests', () => {
       assert.strictEqual(res.params.limit, 25);
       assert.strictEqual(res.params.min_salary, 100000);
     });
+
+    it('accepts yearly pay and posting age, and rejects anything that is not a sensible whole number', () => {
+      const ok = validateSearchParams({ min_yearly_salary: '100000', posted_within_days: '7' });
+      assert.strictEqual(ok.valid, true);
+      assert.strictEqual(ok.params.min_yearly_salary, 100000);
+      assert.strictEqual(ok.params.posted_within_days, 7);
+
+      for (const bad of ['-1', '1.5', 'week', '0', '9999', ['1', '7']]) {
+        assert.strictEqual(validateSearchParams({ posted_within_days: bad }).valid, false, `posted_within_days=${bad}`);
+      }
+      for (const bad of ['-1', '1e5', 'lots', ['1', '2']]) {
+        assert.strictEqual(validateSearchParams({ min_yearly_salary: bad }).valid, false, `min_yearly_salary=${bad}`);
+      }
+    });
+  });
+
+  describe('yearly pay and posting age filters', () => {
+    const params = validateSearchParams({ q: 'go', min_yearly_salary: '100000', posted_within_days: '7' }).params;
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
+    it('MongoDB keeps both filters next to the keyword and the page cursor', async () => {
+      let used;
+      const collection = {
+        countDocuments: async (f) => { used = { ...f }; return 0; },
+        find: (f) => { used = f; return { sort: () => ({ limit: () => ({ toArray: async () => [] }) }) }; },
+      };
+      const cursor = encodeCursor({ v: 1, sort: 'date_desc', q: 'go', sortValues: [Date.now(), 'some-id'] });
+      const paged = validateSearchParams({ q: 'go', min_yearly_salary: '100000', posted_within_days: '7', cursor }).params;
+      await searchJobsMongo(collection, paged);
+
+      assert.strictEqual(used.$and.length, 4, 'salary, date, keyword and cursor');
+      // 100,000 / 12 is 8333.33 and stored as 8333, so the comparison must not ask for more than 8333
+      assert.strictEqual(used.$and[0].$or[0]['salary.normalized_monthly_max'].$gte, 8333);
+      assert.ok(Math.abs(used.$and[1].published_at.$gte.getTime() - weekAgo) < 5000);
+    });
+
+    it('Elasticsearch gets the same two filters', async () => {
+      let body;
+      await searchJobsEs({ search: async (b) => { body = b; return { hits: { hits: [], total: 0 } }; } }, params);
+      const filters = JSON.stringify(body.query.bool.filter);
+      assert.match(filters, /"salary.normalized_monthly_max":\{"gte":8333\}/);
+      assert.match(filters, /"published_at":\{"gte":"\d{4}-/);
+    });
   });
 
   describe('createIngestionApp HTTP endpoints', () => {
@@ -307,6 +352,32 @@ describe('service-ingestion unit tests', () => {
 
       assert.strictEqual(res.status, 302);
       assert.strictEqual(res.headers.location, mockJob.canonical_url);
+    });
+
+    it('GET /api/v1/jobs/:id/outbound sends Himalayas applicants to the exact link its API gives', async () => {
+      const mockJob = {
+        id: 'c0000000-0000-4000-8000-000000000033',
+        canonical_url: 'https://himalayas.app/companies/acme/jobs/engineer',
+        source: 'himalayas',
+        status: 'ACTIVE',
+      };
+      const app = createIngestionApp({ findOne: async () => mockJob, updateOne: async () => {} });
+      const res = await request(app).get(`/api/v1/jobs/${mockJob.id}/outbound`).set('Accept', 'text/html');
+      assert.strictEqual(res.headers.location, 'https://himalayas.app/companies/acme/jobs/engineer?utm_source=api');
+    });
+
+    it('GET /api/v1/jobs/sitemap lists open jobs only', async () => {
+      let filter;
+      const changed = new Date('2026-12-01T00:00:00.000Z');
+      const docs = [{ id: 'c0000000-0000-4000-8000-000000000003', source: 'lever-feed', ingested_at: changed }];
+      const app = createIngestionApp({
+        find: (f) => { filter = f; return { sort: () => ({ limit: () => ({ toArray: async () => docs }) }) }; },
+      });
+      const res = await request(app).get('/api/v1/jobs/sitemap');
+      assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(res.body.items, [{ id: docs[0].id, source: 'lever-feed', changed_at: changed.toISOString() }]);
+      assert.strictEqual(filter.status, 'ACTIVE');
+      assert.ok(filter.$or.some((c) => c.expires_at?.$gt instanceof Date), 'jobs past their deadline stay out');
     });
 
     it('GET /api/v1/jobs/:id/outbound returns 200 JSON destination_url when requested', async () => {

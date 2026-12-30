@@ -255,9 +255,13 @@ services:
         NEXT_PUBLIC_FIREBASE_API_KEY: ${FIREBASE_WEB_API_KEY:-}
         NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:-}
         NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+        PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
     environment:
       NODE_ENV: production
       INGESTION_API_URL: http://ingestion-service:5000
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
+      OPERATOR_NAME: ${OPERATOR_NAME:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 10s

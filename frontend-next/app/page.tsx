@@ -36,6 +36,8 @@ import {
   SavedSearchItem,
 } from '../lib/mock-data';
 import { formatSalary } from '@/lib/format';
+import { PAY_OPTIONS, POSTED_OPTIONS } from '@/lib/filters';
+import SiteFooter from '@/components/SiteFooter';
 
 const TABS: ActiveTab[] = ['discover', 'resume', 'recommendations', 'saved', 'applications', 'alerts', 'profile'];
 
@@ -122,7 +124,9 @@ function CandidatePortalContent() {
     remote: searchParams.get('remote') || '',
     seniority: searchParams.get('seniority') || '',
     jobType: searchParams.get('jobType') || '',
-    minSalary: parseInt(searchParams.get('minSalary') || '0', 10) || 0,
+    // Only the offered choices, so that a changed address cannot send something the search refuses
+    minSalary: PAY_OPTIONS.find((o) => String(o.amount) === searchParams.get('minSalary'))?.amount || 0,
+    postedDays: POSTED_OPTIONS.find((o) => String(o.days) === searchParams.get('posted'))?.days || 0,
     sort: (searchParams.get('sort') as FilterState['sort']) || 'recent',
   });
   const [searchInput, setSearchInput] = useState(filters.q);
@@ -159,6 +163,7 @@ function CandidatePortalContent() {
     if (newFilters.seniority) params.set('seniority', newFilters.seniority);
     if (newFilters.jobType) params.set('jobType', newFilters.jobType);
     if (newFilters.minSalary > 0) params.set('minSalary', String(newFilters.minSalary));
+    if (newFilters.postedDays > 0) params.set('posted', String(newFilters.postedDays));
     if (newFilters.sort && newFilters.sort !== 'recent') params.set('sort', newFilters.sort);
     if (cursor) params.set('cursor', cursor);
     if (demo) params.set('demo', 'true');
@@ -171,6 +176,7 @@ function CandidatePortalContent() {
   }, [isDemoMode]);
 
   const [retryTrigger, setRetryTrigger] = useState(0);
+  const [openedAt] = useState(() => Date.now());
 
   // Trigger search when in live mode using React 19 recommended async lifecycle
   useEffect(() => {
@@ -196,7 +202,11 @@ function CandidatePortalContent() {
       if (filters.remote) queryParams.set('remote_eligibility', filters.remote);
       if (filters.seniority) queryParams.set('seniority', filters.seniority);
       if (filters.jobType) queryParams.set('job_type', filters.jobType);
-      if (filters.minSalary > 0) queryParams.set('min_salary', String(filters.minSalary));
+      if (filters.minSalary > 0) {
+        queryParams.set('min_yearly_salary', String(filters.minSalary));
+        queryParams.set('currency', 'USD');
+      }
+      if (filters.postedDays > 0) queryParams.set('posted_within_days', String(filters.postedDays));
 
       if (filters.sort === 'salary') {
         queryParams.set('sort', 'salary_desc');
@@ -271,6 +281,12 @@ function CandidatePortalContent() {
       if (filters.remote && job.remote_eligibility !== filters.remote) return false;
       if (filters.seniority && job.seniority !== filters.seniority) return false;
       if (filters.jobType && job.job_type !== filters.jobType) return false;
+      if (filters.minSalary > 0) {
+        const { salary } = job;
+        const yearly = (salary?.max || salary?.min || 0) * (salary?.period === 'MONTHLY' ? 12 : 1);
+        if (salary?.currency !== 'USD' || yearly < filters.minSalary) return false;
+      }
+      if (filters.postedDays > 0 && openedAt - new Date(job.published_at).getTime() > filters.postedDays * 86_400_000) return false;
       return true;
     }).sort((a, b) => {
       if (filters.sort === 'recent') {
@@ -278,7 +294,7 @@ function CandidatePortalContent() {
       }
       return 0;
     });
-  }, [isDemoMode, filters]);
+  }, [isDemoMode, filters, openedAt]);
 
   // Load authenticated candidate workspace data (Saved Jobs, Applications, Alerts, Searches)
   useEffect(() => {
@@ -473,6 +489,8 @@ function CandidatePortalContent() {
     if (filters.remote) count++;
     if (filters.seniority) count++;
     if (filters.jobType) count++;
+    if (filters.minSalary) count++;
+    if (filters.postedDays) count++;
     return count;
   }, [filters]);
 
@@ -507,6 +525,7 @@ function CandidatePortalContent() {
       seniority: '',
       jobType: '',
       minSalary: 0,
+      postedDays: 0,
       sort: 'recent',
     };
     setFilters(resetState);
@@ -1085,6 +1104,7 @@ function CandidatePortalContent() {
         remote_eligibility: filters.remote,
         seniority: filters.seniority,
         job_type: filters.jobType,
+        min_salary: filters.minSalary || undefined,
         alerts_enabled: false,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -1110,6 +1130,7 @@ function CandidatePortalContent() {
           remote_eligibility: filters.remote || undefined,
           seniority: filters.seniority || undefined,
           job_type: filters.jobType || undefined,
+          ...(filters.minSalary ? { min_salary: filters.minSalary, currency: 'USD', pay_period: 'YEARLY' } : {}),
           alerts_enabled: false,
         }),
       });
@@ -1353,6 +1374,16 @@ function CandidatePortalContent() {
                     <option value="PART_TIME">Part time</option>
                     <option value="INTERNSHIP">Internship</option>
                   </select>
+                  <select className={`filter-select ${filters.postedDays ? 'on' : ''}`} value={filters.postedDays} id="filter-posted-select" aria-label="Date posted"
+                    onChange={(e) => handleFilterUpdate({ ...filters, postedDays: Number(e.target.value) })}>
+                    <option value={0}>Any time</option>
+                    {POSTED_OPTIONS.map(({ days, label }) => <option key={days} value={days}>{label}</option>)}
+                  </select>
+                  <select className={`filter-select ${filters.minSalary ? 'on' : ''}`} value={filters.minSalary} id="filter-pay-select" aria-label="Pay"
+                    onChange={(e) => handleFilterUpdate({ ...filters, minSalary: Number(e.target.value) })}>
+                    <option value={0}>Any pay</option>
+                    {PAY_OPTIONS.map(({ amount, label }) => <option key={amount} value={amount}>{label}</option>)}
+                  </select>
                   <select className="filter-select" value={filters.sort} id="filter-sort-select" aria-label="Sort jobs"
                     onChange={(e) => handleFilterUpdate({ ...filters, sort: e.target.value as FilterState['sort'] })}>
                     <option value="recent">Newest first</option>
@@ -1444,7 +1475,9 @@ function CandidatePortalContent() {
                   <div className="empty-icon"><SearchX size={32} aria-hidden /></div>
                   <div className="empty-title">No jobs found</div>
                   <div className="empty-desc">
-                    Try fewer words or a different location, or clear the filters.
+                    {filters.minSalary > 0
+                      ? 'Many jobs do not state their pay, and the pay filter hides those. Try it without.'
+                      : 'Try fewer words or a different location, or clear the filters.'}
                   </div>
                   <button
                     type="button"
@@ -1617,7 +1650,8 @@ function CandidatePortalContent() {
                               remote: search.remote_eligibility || '',
                               seniority: search.seniority || '',
                               jobType: search.job_type || '',
-                              minSalary: 0,
+                              minSalary: search.min_salary || 0,
+                              postedDays: 0,
                               sort: 'recent',
                             });
                             setCurrentCursor(null);
@@ -1724,6 +1758,7 @@ function CandidatePortalContent() {
           )}
         </div>
       </main>
+      <SiteFooter />
 
       {/* ─── MODALS & DRAWERS ────────────────────────────────────────────── */}
 

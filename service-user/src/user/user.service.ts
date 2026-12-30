@@ -22,6 +22,7 @@ import * as crypto from 'crypto';
 import { BoundedCache } from './bounded-cache';
 import { UserRepository } from './user.repository';
 import { StorageService } from '../storage/storage.service';
+import { deleteLogin } from '../auth/firebase-admin.provider';
 import {
   UserProfileResponseDto,
   mapToUserProfileResponse,
@@ -576,6 +577,9 @@ export class UserService implements OnModuleInit, OnModuleDestroy {
           );
           continue;
         }
+
+        // The sign-in goes before the database rows: they hold this request, which is what allows a retry
+        await deleteLogin(req.userId);
 
         // 3. Atomically anonymize support reports, record durable erasure, and delete user row
         const purgeResult = await this.userRepository.purgeAccount(req.userId);

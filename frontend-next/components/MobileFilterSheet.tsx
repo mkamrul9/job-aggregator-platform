@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import LocationInput from './LocationInput';
+import { PAY_OPTIONS, POSTED_OPTIONS } from '../lib/filters';
 
 export interface FilterState {
   q: string;
@@ -9,7 +10,10 @@ export interface FilterState {
   remote: string;
   seniority: string;
   jobType: string;
+  /** US dollars a year, 0 for any */
   minSalary: number;
+  /** Days since posting, 0 for any */
+  postedDays: number;
   sort: 'recent' | 'relevance' | 'salary';
 }
 
@@ -163,6 +167,34 @@ export default function MobileFilterSheet({
               <option value="CONTRACT">Contract</option>
               <option value="PART_TIME">Part time</option>
               <option value="INTERNSHIP">Internship</option>
+            </select>
+          </div>
+
+          {/* Date posted */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="m-filter-posted">Date posted</label>
+            <select
+              id="m-filter-posted"
+              className="select-input"
+              value={filters.postedDays}
+              onChange={(e) => onFilterChange({ ...filters, postedDays: Number(e.target.value) })}
+            >
+              <option value={0}>Any time</option>
+              {POSTED_OPTIONS.map(({ days, label }) => <option key={days} value={days}>{label}</option>)}
+            </select>
+          </div>
+
+          {/* Pay */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="m-filter-pay">Pay</label>
+            <select
+              id="m-filter-pay"
+              className="select-input"
+              value={filters.minSalary}
+              onChange={(e) => onFilterChange({ ...filters, minSalary: Number(e.target.value) })}
+            >
+              <option value={0}>Any pay</option>
+              {PAY_OPTIONS.map(({ amount, label }) => <option key={amount} value={amount}>{label}</option>)}
             </select>
           </div>
 
